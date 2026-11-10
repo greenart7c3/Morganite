@@ -15,4 +15,17 @@
     <string name="port_in_use_title">Port in use</string>
     <string name="port_in_use_message">Port %1$d is already in use by another app. Close the other app using this port and try again.</string>
     <string name="port_in_use_channel">Server errors</string>
+    <string name="blossom_server">Blossom server</string>
+    <string name="blossom_enabled">Serve uploads from this device</string>
+    <string name="blossom_port">Port %1$d</string>
+    <string name="blossom_address">Listening on %1$s</string>
+    <string name="blossom_uploads_used">Uploads: %1$s MB</string>
+    <string name="blossom_allowed_pubkeys">Allowed public keys</string>
+    <string name="blossom_add_pubkey">npub or hex public key</string>
+    <string name="blossom_invalid_pubkey">Not a valid npub or hex public key</string>
+    <string name="blossom_no_allowed_pubkeys">Uploads are rejected until you allow at least one public key.</string>
+    <string name="blossom_public_url">Public URL (optional)</string>
+    <string name="blossom_public_url_hint">https://blossom.example.com</string>
+    <string name="add">Add</string>
+    <string name="remove">Remove</string>
 </resources>

@@ -1,3 +1,11 @@
+## Morganite 0.0.7
+
+- New Blossom server on port 24243 (next to the local cache on 24242): upload, mirror, media, list, delete and report endpoints (BUD-01/02/04/05/06/09)
+- Uploads are stored apart from the cache and are never pruned; writes are restricted to the public keys you allowlist
+- Missing blobs are still served through the cache's `xs`/`as` proxy hints
+- Optionally set a public URL so returned blob descriptors point at the right address
+- Fix starting the servers again after stopping them: a restarted Ktor engine now binds its port again
+
 ## Morganite 0.0.6
 
 - Fix crash on startup when port 24242 is already used by another app: the error is now shown as a dialog and a notification on a new "Server errors" channel instead of killing the process

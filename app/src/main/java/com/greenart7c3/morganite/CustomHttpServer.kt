@@ -1,17 +1,9 @@
 package com.greenart7c3.morganite
 
-import android.Manifest
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.core.app.NotificationChannelCompat
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.greenart7c3.morganite.logs.MorganiteLog
 import com.greenart7c3.morganite.MainActivity
@@ -64,11 +56,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.torproject.jni.TorService
 import java.io.File
-import java.net.BindException
 import java.net.InetSocketAddress
 import java.net.Proxy
-import java.net.ServerSocket
-import java.net.SocketTimeoutException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -76,15 +65,6 @@ import java.util.concurrent.atomic.AtomicInteger
 // Port the local HTTP server listens on. Public so the UI can show it in the
 // "port already in use" dialog.
 const val SERVER_PORT = 24242
-
-// Notification identifiers for the port-in-use error.
-private const val PORT_IN_USE_CHANNEL_ID = "ServerErrorsChannel"
-private const val PORT_IN_USE_NOTIFICATION_ID = 2
-
-// Downloads are copied (and hashed) in chunks of this size. The old 8 KiB buffer
-// meant ~8x more loop iterations, stream syscalls and digest calls per blob than
-// necessary, which is CPU time (battery) spent per megabyte downloaded.
-private const val COPY_BUFFER_SIZE = 64 * 1024
 
 // Hop-by-hop and framing headers from the upstream response must not be relayed to
 // the local client: Ktor throws UnsafeHeaderException when Transfer-Encoding is
@@ -119,35 +99,8 @@ private const val TOR_CALL_TIMEOUT_MS = 5 * 60_000L
 private const val MAX_FETCH_ATTEMPTS = 2
 private const val RETRY_DELAY_MS = 1_000L
 
-private val HEX_DIGITS = "0123456789abcdef".toCharArray()
-
 /** A fetch timed out before anything was sent to the local client, so the attempt can be retried. */
 private class RetryableTimeoutException(cause: Throwable) : Exception(cause)
-
-/**
- * True when this failure (or any of its causes) is a timeout. OkHttp surfaces its
- * connect/read/call timeouts as [SocketTimeoutException]; HTTP/2 stream timeouts
- * come from OkHttp's internal StreamTimeoutException.
- */
-private fun Throwable.isTimeout(): Boolean {
-    var t: Throwable? = this
-    while (t != null) {
-        if (t is SocketTimeoutException) return true
-        if (t::class.java.simpleName == "StreamTimeoutException") return true
-        t = t.cause
-    }
-    return false
-}
-
-private fun ByteArray.toHex(): String {
-    val out = CharArray(size * 2)
-    for (i in indices) {
-        val b = this[i].toInt() and 0xff
-        out[i * 2] = HEX_DIGITS[b ushr 4]
-        out[i * 2 + 1] = HEX_DIGITS[b and 0x0f]
-    }
-    return String(out)
-}
 
 class CustomHttpServer(
     val fileStore: FileStore,
@@ -306,23 +259,20 @@ class CustomHttpServer(
         // kills the process instead of reaching this method's caller. Probing the
         // port up front lets us fail with a readable message instead.
         if (isRunning.value) return
-        if (!canBindServerPort()) {
+        if (!canBindPort(SERVER_PORT)) {
             portInUse.value = true
             MorganiteLog.e(Morganite.TAG, "Port $SERVER_PORT is already in use by another app")
-            notifyPortInUse()
+            notifyPortInUse(SERVER_PORT, CACHE_PORT_IN_USE_NOTIFICATION_ID)
             return
         }
         portInUse.value = false
-        NotificationManagerCompat.from(Morganite.instance).cancel(PORT_IN_USE_NOTIFICATION_ID)
-        if (::server.isInitialized) {
-            MorganiteLog.d(Morganite.TAG, "Server already initialized. Starting")
-            server.startSuspend()
-            return
-        }
+        cancelPortInUseNotification(CACHE_PORT_IN_USE_NOTIFICATION_ID)
         MorganiteLog.d(Morganite.TAG, "Starting CustomHttpServer")
         // Tor is started eagerly by the settings collector in init (initial
         // emission of the settings flow) and restarted on demand by ensureTorReady.
         updateClients()
+        // Always build a fresh engine: a CIO engine that was stopped does not bind
+        // its port again when it is restarted, it only reports ApplicationStarted.
         server = startKtorHttpServer()
         startMonitoring()
         server.startSuspend()
@@ -330,61 +280,7 @@ class CustomHttpServer(
 
     fun dismissPortInUseError() {
         portInUse.value = false
-        NotificationManagerCompat.from(Morganite.instance).cancel(PORT_IN_USE_NOTIFICATION_ID)
-    }
-
-    /**
-     * The server can also be started from the background (app startup revives it
-     * through the foreground service), where no dialog is visible — so the
-     * port-in-use error is surfaced as a notification as well. Tapping it opens
-     * the app; it is cancelled once a later start attempt succeeds or the dialog
-     * is dismissed.
-     */
-    private fun notifyPortInUse() {
-        val context = Morganite.instance
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            MorganiteLog.w(Morganite.TAG, "Missing POST_NOTIFICATIONS permission, skipping port-in-use notification")
-            return
-        }
-
-        val notificationManager = NotificationManagerCompat.from(context)
-        val channel = NotificationChannelCompat.Builder(PORT_IN_USE_CHANNEL_ID, NotificationManager.IMPORTANCE_DEFAULT)
-            .setName(context.getString(R.string.port_in_use_channel))
-            .build()
-        notificationManager.createNotificationChannel(channel)
-
-        val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        }
-        val pendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-        val message = context.getString(R.string.port_in_use_message, SERVER_PORT)
-        val notification = NotificationCompat.Builder(context, PORT_IN_USE_CHANNEL_ID)
-            .setContentTitle(context.getString(R.string.port_in_use_title))
-            .setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .setContentIntent(pendingIntent)
-            .setAutoCancel(true)
-            .build()
-        notificationManager.notify(PORT_IN_USE_NOTIFICATION_ID, notification)
-    }
-
-    /**
-     * Binds and immediately releases the server port to check whether it is free.
-     * The probe socket uses the JVM defaults (no SO_REUSEADDR), so a successful
-     * bind means the port is actually available for the engine to listen on.
-     */
-    private fun canBindServerPort(): Boolean = try {
-        ServerSocket().use { serverSocket ->
-            serverSocket.bind(InetSocketAddress("0.0.0.0", SERVER_PORT))
-        }
-        true
-    } catch (e: BindException) {
-        MorganiteLog.e(Morganite.TAG, "Cannot bind port $SERVER_PORT: ${e.message}")
-        false
+        cancelPortInUseNotification(CACHE_PORT_IN_USE_NOTIFICATION_ID)
     }
 
     private fun startTor() {
@@ -501,7 +397,7 @@ class CustomHttpServer(
         }
     }
 
-    private suspend fun tryFetchAndSave(
+    internal suspend fun tryFetchAndSave(
         server: String,
         hash: String,
         extension: String,
@@ -639,7 +535,7 @@ class CustomHttpServer(
         }
     }
 
-    private suspend fun tryFetchAndStream(
+    internal suspend fun tryFetchAndStream(
         server: String,
         hash: String,
         extension: String,
@@ -758,6 +654,203 @@ class CustomHttpServer(
         }
     }
 
+    /**
+     * Downloads [url] into a temp file and returns it together with the SHA-256 of
+     * its content, or null when the download failed. Used by the Blossom server's
+     * BUD-04 mirror endpoint, which can only name the blob after hashing it.
+     */
+    internal suspend fun downloadToTemp(url: String): Pair<File, String>? {
+        val useTor = url.contains(".onion") || settingsManager.settings.value.useTorForAllUrls
+        val needsTor = settingsManager.settings.value.useTor && useTor
+        MorganiteLog.d(Morganite.TAG, "Downloading $url (Use Tor: $useTor)")
+
+        var attempt = 1
+        while (true) {
+            // Re-check Tor readiness and re-pick the client on every attempt, like
+            // fetchWithRetry does for the cache fills.
+            if (needsTor) ensureTorReady()
+            val client = if (useTor) torClient else rootClient
+            try {
+                return downloadToTempOnce(client, url)
+            } catch (e: RetryableTimeoutException) {
+                if (attempt >= MAX_FETCH_ATTEMPTS) {
+                    MorganiteLog.w(Morganite.TAG, "Download from $url timed out $attempt times, giving up")
+                    return null
+                }
+                attempt++
+                MorganiteLog.d(Morganite.TAG, "Download from $url timed out, retrying (attempt $attempt of $MAX_FETCH_ATTEMPTS)")
+                delay(RETRY_DELAY_MS)
+            }
+        }
+    }
+
+    // Runs on Dispatchers.IO: OkHttp's execute() and the stream copy are blocking.
+    private suspend fun downloadToTempOnce(client: OkHttpClient, url: String): Pair<File, String>? = withContext(Dispatchers.IO) {
+        try {
+            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if (!response.isSuccessful) {
+                    MorganiteLog.d(Morganite.TAG, "Download failed from $url: ${response.code}")
+                    return@withContext null
+                }
+
+                val tempFile = File.createTempFile("download-", ".tmp")
+                try {
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    response.body.byteStream().use { inputStream ->
+                        tempFile.outputStream().use { fileOut ->
+                            val buffer = ByteArray(COPY_BUFFER_SIZE)
+                            while (true) {
+                                val bytesRead = inputStream.read(buffer)
+                                if (bytesRead == -1) break
+                                digest.update(buffer, 0, bytesRead)
+                                fileOut.write(buffer, 0, bytesRead)
+                            }
+                        }
+                    }
+                    tempFile to digest.digest().toHex()
+                } catch (e: Exception) {
+                    MorganiteLog.e(Morganite.TAG, "Error while downloading from $url", e)
+                    if (tempFile.exists()) tempFile.delete()
+                    if (e.isTimeout()) throw RetryableTimeoutException(e)
+                    null
+                }
+            }
+        } catch (e: RetryableTimeoutException) {
+            throw e
+        } catch (e: Exception) {
+            MorganiteLog.e(Morganite.TAG, "Network error downloading from $url", e)
+            if (e.isTimeout()) throw RetryableTimeoutException(e)
+            null
+        }
+    }
+
+    /**
+     * Serves a blob by hash. Shared by the cache server (BUD-10) and the Blossom
+     * server: [localLookup] resolves a hash to a file within whichever stores that
+     * server owns, and anything missing is fetched from the `xs`/`as` hints (and
+     * ends up in the cache, since a proxied blob has no upload owner).
+     */
+    internal suspend fun serveBlob(
+        call: ApplicationCall,
+        localLookup: (String) -> File? = fileStore::getFileByHash,
+    ) {
+        val path = call.request.path() // e.g., "/b1674...f553.pdf"
+        MorganiteLog.d(Morganite.TAG, "GET request: $path")
+        val match = BLOB_PATH_REGEX.find(path) ?: run {
+            MorganiteLog.d(Morganite.TAG, "Invalid SHA-256 hash in path: $path")
+            return call.respond(HttpStatusCode.BadRequest, "Invalid SHA-256 hash")
+        }
+
+        val hash = match.groupValues[1]
+        val extension = match.groupValues.getOrNull(2) ?: ""
+
+        // Check if blob exists locally
+        val file = localLookup(hash)
+        if (file != null && file.exists()) {
+            val hashETag = "\"$hash\""
+            if (call.request.header(HttpHeaders.IfNoneMatch) == hashETag) {
+                MorganiteLog.d(Morganite.TAG, "Serving $hash (Not Modified)")
+                return call.respond(HttpStatusCode.NotModified)
+            }
+
+            val mimeType = fileStore.detectMimeType(file)
+            MorganiteLog.d(Morganite.TAG, "Serving $hash from local storage ($mimeType)")
+            call.respondFile(file) {
+                call.response.headers.appendIfAbsent(HttpHeaders.ContentType, mimeType)
+                call.response.headers.appendIfAbsent(HttpHeaders.ETag, hashETag)
+            }
+            return
+        }
+
+        // Blob not found locally → attempt proxy retrieval using BUD-10 hints
+        val xsServers = call.request.queryParameters.getAll("xs") ?: emptyList()
+        val authorPubkeys = call.request.queryParameters.getAll("as") ?: emptyList()
+
+        MorganiteLog.d(Morganite.TAG, "$hash not found locally. Attempting proxy (xs: ${xsServers.size}, as: ${authorPubkeys.size})")
+
+        // Attempt retrieval from xs hints
+        for (server in xsServers) {
+            MorganiteLog.d(Morganite.TAG, "Trying xs hint server: $server")
+            val success = tryFetchAndStream(server, hash, extension, call)
+            if (success) return // Exit the route on first success
+        }
+
+        // Attempt retrieval from author server lists
+        for (pubkey in authorPubkeys) {
+            val servers = fetchAuthorServers(pubkey) // BUD-03 kind:10063
+            for (server in servers) {
+                MorganiteLog.d(Morganite.TAG, "Trying author server: $server for $pubkey")
+                val success = tryFetchAndStream(server, hash, extension, call)
+                if (success) return // Exit the route on first success
+            }
+        }
+
+        MorganiteLog.d(Morganite.TAG, "Resource $hash not found on any server")
+        call.respond(HttpStatusCode.NotFound)
+    }
+
+    /** HEAD counterpart of [serveBlob]: no body, same lookup and proxy behaviour. */
+    internal suspend fun headBlob(
+        call: ApplicationCall,
+        localLookup: (String) -> File? = fileStore::getFileByHash,
+    ) {
+        val path = call.request.path()
+        MorganiteLog.d(Morganite.TAG, "HEAD request: $path")
+        val match = BLOB_PATH_REGEX.find(path) ?: run {
+            MorganiteLog.d(Morganite.TAG, "Invalid SHA-256 hash in path: $path")
+            return call.respond(HttpStatusCode.BadRequest)
+        }
+
+        val hash = match.groupValues[1]
+        val extension = match.groupValues.getOrNull(2) ?: ""
+
+        var file = localLookup(hash)
+        if (file == null || !file.exists()) {
+            // Blob not found locally → attempt proxy retrieval using BUD-10 hints
+            val xsServers = call.request.queryParameters.getAll("xs") ?: emptyList()
+            val authorPubkeys = call.request.queryParameters.getAll("as") ?: emptyList()
+
+            MorganiteLog.d(Morganite.TAG, "$hash not found locally for HEAD. Attempting proxy (xs: ${xsServers.size}, as: ${authorPubkeys.size})")
+
+            for (server in xsServers) {
+                MorganiteLog.d(Morganite.TAG, "Trying xs hint server: $server")
+                if (tryFetchAndSave(server, hash, extension)) {
+                    file = localLookup(hash)
+                    break
+                }
+            }
+
+            if (file == null || !file.exists()) {
+                for (pubkey in authorPubkeys) {
+                    val servers = fetchAuthorServers(pubkey)
+                    var found = false
+                    for (server in servers) {
+                        MorganiteLog.d(Morganite.TAG, "Trying author server: $server for $pubkey")
+                        if (tryFetchAndSave(server, hash, extension)) {
+                            file = localLookup(hash)
+                            found = true
+                            break
+                        }
+                    }
+                    if (found) break
+                }
+            }
+        }
+
+        if (file == null || !file.exists()) {
+            MorganiteLog.d(Morganite.TAG, "File not found for hash: $hash")
+            return call.respond(HttpStatusCode.NotFound)
+        }
+
+        val mimeType = fileStore.detectMimeType(file)
+        MorganiteLog.d(Morganite.TAG, "HEAD response for $hash: $mimeType, ${file.length()} bytes")
+
+        call.response.status(HttpStatusCode.OK)
+        call.response.headers.appendIfAbsent(HttpHeaders.ContentType, mimeType)
+        call.response.headers.appendIfAbsent(HttpHeaders.ContentLength, file.length().toString())
+        call.response.headers.appendIfAbsent(HttpHeaders.ETag, "\"$hash\"")
+    }
+
     fun startMonitoring() {
         server.application.monitor.subscribe(ApplicationStarted) {
             isRunning.value = true
@@ -783,10 +876,7 @@ class CustomHttpServer(
             routing {
                 route("/") {
                     options {
-                        call.response.headers.appendIfAbsent("Access-Control-Allow-Origin", "*")
-                        call.response.headers.appendIfAbsent("Access-Control-Allow-Methods", "GET, HEAD, PUT, DELETE")
-                        call.response.headers.appendIfAbsent("Access-Control-Allow-Headers", "*")
-                        call.response.headers.appendIfAbsent("Access-Control-Max-Age", "86400")
+                        call.applyCorsHeaders()
                         call.respond(HttpStatusCode.OK)
                     }
 
@@ -797,135 +887,24 @@ class CustomHttpServer(
 
                 route("/{path...}") {
                     options {
-                        call.response.headers.appendIfAbsent("Access-Control-Allow-Origin", "*")
-                        call.response.headers.appendIfAbsent("Access-Control-Allow-Methods", "GET, HEAD, PUT, DELETE")
-                        call.response.headers.appendIfAbsent("Access-Control-Allow-Headers", "*")
-                        call.response.headers.appendIfAbsent("Access-Control-Max-Age", "86400")
+                        call.applyCorsHeaders()
                         call.respond(HttpStatusCode.OK)
                     }
 
                     get {
-                        val path = call.request.path() // e.g., "/b1674...f553.pdf"
-                        MorganiteLog.d(Morganite.TAG, "GET request: $path")
-                        val regex = Regex("([0-9a-f]{64})(\\.[a-z0-9]+)?")
-                        val match = regex.find(path) ?: run {
-                            MorganiteLog.d(Morganite.TAG, "Invalid SHA-256 hash in path: $path")
-                            return@get call.respond(HttpStatusCode.BadRequest, "Invalid SHA-256 hash")
-                        }
-
-                        val hash = match.groupValues[1]
-                        val extension = match.groupValues.getOrNull(2) ?: ""
-
-                        // Check if blob exists locally
-                        val file = fileStore.getFileByHash(hash)
-                        if (file != null && file.exists()) {
-                            val clientETag = call.request.header(HttpHeaders.IfNoneMatch)
-                            val hashETag = "\"$hash\""
-
-                            if (clientETag == hashETag) {
-                                MorganiteLog.d(Morganite.TAG, "Serving $hash (Not Modified)")
-                                call.respond(HttpStatusCode.NotModified)
-                                return@get
-                            }
-
-                            val mimeType = fileStore.detectMimeType(file)
-                            MorganiteLog.d(Morganite.TAG, "Serving $hash from local storage ($mimeType)")
-                            call.respondFile(file) {
-                                call.response.headers.appendIfAbsent(HttpHeaders.ContentType, mimeType)
-                                call.response.headers.appendIfAbsent(HttpHeaders.ETag, hash)
-                            }
-                            return@get
-                        }
-
-                        // Blob not found locally → attempt proxy retrieval using BUD-10 hints
-                        val xsServers = call.request.queryParameters.getAll("xs") ?: emptyList()
-                        val authorPubkeys = call.request.queryParameters.getAll("as") ?: emptyList()
-
-                        MorganiteLog.d(Morganite.TAG, "$hash not found locally. Attempting proxy (xs: ${xsServers.size}, as: ${authorPubkeys.size})")
-
-                        // Attempt retrieval from xs hints
-                        for (server in xsServers) {
-                            MorganiteLog.d(Morganite.TAG, "Trying xs hint server: $server")
-                            val success = tryFetchAndStream(server, hash, extension, call)
-                            if (success) return@get // Exit the route on first success
-                        }
-
-                        // Attempt retrieval from author server lists
-                        for (pubkey in authorPubkeys) {
-                            val servers = fetchAuthorServers(pubkey) // BUD-03 kind:10063
-                            for (server in servers) {
-                                MorganiteLog.d(Morganite.TAG, "Trying author server: $server for $pubkey")
-                                val success = tryFetchAndStream(server, hash, extension, call)
-                                if (success) return@get // Exit the route on first success
-                            }
-                        }
-
-                        MorganiteLog.d(Morganite.TAG, "Resource $hash not found on any server")
-                        call.respond(HttpStatusCode.NotFound)
+                        serveBlob(call)
                     }
 
                     head {
-                        val path = call.request.path()
-                        MorganiteLog.d(Morganite.TAG, "HEAD request: $path")
-                        val regex = Regex("([0-9a-f]{64})(\\.[a-z0-9]+)?")
-                        val match = regex.find(path) ?: run {
-                            MorganiteLog.d(Morganite.TAG, "Invalid SHA-256 hash in path: $path")
-                            call.respond(HttpStatusCode.BadRequest)
-                            return@head
-                        }
-
-                        val hash = match.groupValues[1]
-                        val extension = match.groupValues.getOrNull(2) ?: ""
-
-                        var file = fileStore.getFileByHash(hash)
-                        if (file == null || !file.exists()) {
-                            // Blob not found locally → attempt proxy retrieval using BUD-10 hints
-                            val xsServers = call.request.queryParameters.getAll("xs") ?: emptyList()
-                            val authorPubkeys = call.request.queryParameters.getAll("as") ?: emptyList()
-
-                            MorganiteLog.d(Morganite.TAG, "$hash not found locally for HEAD. Attempting proxy (xs: ${xsServers.size}, as: ${authorPubkeys.size})")
-
-                            for (server in xsServers) {
-                                MorganiteLog.d(Morganite.TAG, "Trying xs hint server: $server")
-                                if (tryFetchAndSave(server, hash, extension)) {
-                                    file = fileStore.getFileByHash(hash)
-                                    break
-                                }
-                            }
-
-                            if (file == null || !file.exists()) {
-                                for (pubkey in authorPubkeys) {
-                                    val servers = fetchAuthorServers(pubkey)
-                                    var found = false
-                                    for (server in servers) {
-                                        MorganiteLog.d(Morganite.TAG, "Trying author server: $server for $pubkey")
-                                        if (tryFetchAndSave(server, hash, extension)) {
-                                            file = fileStore.getFileByHash(hash)
-                                            found = true
-                                            break
-                                        }
-                                    }
-                                    if (found) break
-                                }
-                            }
-                        }
-
-                        if (file == null || !file.exists()) {
-                            MorganiteLog.d(Morganite.TAG, "File not found for hash: $hash")
-                            call.respond(HttpStatusCode.NotFound)
-                            return@head
-                        }
-
-                        val mimeType = fileStore.detectMimeType(file)
-                        MorganiteLog.d(Morganite.TAG, "HEAD response for $hash: $mimeType, ${file.length()} bytes")
-
-                        call.response.status(HttpStatusCode.OK)
-                        call.response.headers.appendIfAbsent(HttpHeaders.ContentType, mimeType)
-                        call.response.headers.appendIfAbsent(HttpHeaders.ContentLength, file.length().toString())
-                        call.response.headers.appendIfAbsent(HttpHeaders.ETag, hash)
+                        headBlob(call)
                     }
                 }
             }
         }
+    }
+
+    companion object {
+        /** Blob hash with an optional extension, as found at the end of a request path. */
+        private val BLOB_PATH_REGEX = Regex("([0-9a-f]{64})(\\.[a-z0-9]+)?")
     }
 }

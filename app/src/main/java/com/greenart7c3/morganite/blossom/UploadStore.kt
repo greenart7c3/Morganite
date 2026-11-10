@@ -1,0 +1,87 @@
+package com.greenart7c3.morganite.blossom
+
+import android.content.Context
+import com.greenart7c3.morganite.logs.MorganiteLog
+import com.greenart7c3.morganite.Morganite
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+
+/**
+ * Blobs uploaded to this device's Blossom server, in `files/uploads/<sha256>`.
+ *
+ * Deliberately a separate store from the [com.greenart7c3.morganite.service.FileStore]
+ * cache: the cache is an LRU that evicts whatever it likes, while an upload is
+ * user data that must survive until its owner deletes it.
+ */
+class UploadStore(context: Context) {
+    private val uploadDir = File(context.filesDir, "uploads")
+
+    // Guards writes/deletes and the tracked size so concurrent uploads don't race
+    // each other or the tracked size.
+    private val lock = Any()
+
+    private val _size = MutableStateFlow(0L)
+    val size: StateFlow<Long> = _size.asStateFlow()
+
+    init {
+        uploadDir.mkdirs()
+        _size.value = uploadDir.listFiles()?.sumOf { it.length() } ?: 0L
+    }
+
+    fun get(hash: String): File? {
+        val file = File(uploadDir, hash)
+        // Unlike the cache, an upload is never "touched" on read: its lastModified
+        // is not used for eviction, and keeping it stable makes it easier to see
+        // when a blob was received.
+        return if (file.exists() && file.isFile) file else null
+    }
+
+    fun exists(hash: String): Boolean = get(hash) != null
+
+    /** Moves an already-hashed temp file into the store, replacing any existing copy. */
+    fun put(tempFile: File, hash: String) {
+        try {
+            val incomingSize = tempFile.length()
+            synchronized(lock) {
+                val target = File(uploadDir, hash)
+                val replacedSize = if (target.exists()) target.length() else 0L
+                Files.move(
+                    tempFile.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+                _size.value += incomingSize - replacedSize
+            }
+        } catch (e: IOException) {
+            if (tempFile.exists()) tempFile.delete()
+            MorganiteLog.e(Morganite.TAG, "Could not store upload $hash", e)
+            throw e
+        }
+    }
+
+    fun delete(hash: String): Boolean {
+        synchronized(lock) {
+            val file = File(uploadDir, hash)
+            if (!file.exists()) return false
+            val size = file.length()
+            val deleted = file.delete()
+            if (deleted) {
+                _size.value = (_size.value - size).coerceAtLeast(0L)
+            }
+            return deleted
+        }
+    }
+
+    /** True when [bytes] more can be stored without filling the device up. */
+    fun hasSpaceFor(bytes: Long): Boolean = uploadDir.usableSpace - bytes > MIN_FREE_SPACE_BYTES
+
+    companion object {
+        /** Keep at least 100 MB free on the device for everything else. */
+        private const val MIN_FREE_SPACE_BYTES = 100L * 1024L * 1024L
+    }
+}
