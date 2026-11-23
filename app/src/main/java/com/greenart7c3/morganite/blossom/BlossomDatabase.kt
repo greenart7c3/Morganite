@@ -41,23 +41,53 @@ data class ReportEntity(
 
 @Dao
 interface UploadDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertUpload(entity: UploadEntity)
-
     @Query("SELECT * FROM uploads WHERE sha256 = :sha256 LIMIT 1")
     suspend fun get(sha256: String): UploadEntity?
 
     @Query("SELECT pubkey FROM uploads WHERE sha256 = :sha256")
     suspend fun owners(sha256: String): List<String>
 
-    @Query("SELECT * FROM uploads WHERE pubkey = :pubkey AND uploaded >= :since AND uploaded <= :until ORDER BY uploaded DESC")
-    suspend fun listByPubkey(pubkey: String, since: Long, until: Long): List<UploadEntity>
+    @Query("SELECT * FROM uploads WHERE sha256 = :sha256 AND pubkey = :pubkey LIMIT 1")
+    suspend fun getOwned(sha256: String, pubkey: String): UploadEntity?
+
+    /** Adds an owner row unless that owner already has one (keeps its `uploaded`). */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertUploadIfAbsent(entity: UploadEntity)
+
+    // BUD-12 paging. Rows often share an `uploaded` second, so the order is total:
+    // `uploaded` then `sha256`, both descending. A negative limit means no limit.
+    @Query(
+        "SELECT * FROM uploads WHERE pubkey = :pubkey AND uploaded >= :since AND uploaded <= :until " +
+            "ORDER BY uploaded DESC, sha256 DESC LIMIT :limit",
+    )
+    suspend fun listByPubkey(pubkey: String, since: Long, until: Long, limit: Int): List<UploadEntity>
+
+    // The page after the cursor row (`cursorUploaded`, `cursorSha256`), excluding it.
+    @Query(
+        "SELECT * FROM uploads WHERE pubkey = :pubkey AND uploaded >= :since AND uploaded <= :until " +
+            "AND (uploaded < :cursorUploaded OR (uploaded = :cursorUploaded AND sha256 < :cursorSha256)) " +
+            "ORDER BY uploaded DESC, sha256 DESC LIMIT :limit",
+    )
+    suspend fun listByPubkeyAfter(
+        pubkey: String,
+        since: Long,
+        until: Long,
+        cursorUploaded: Long,
+        cursorSha256: String,
+        limit: Int,
+    ): List<UploadEntity>
 
     @Query("DELETE FROM uploads WHERE sha256 = :sha256 AND pubkey = :pubkey")
     suspend fun deleteOwner(sha256: String, pubkey: String)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertReport(entity: ReportEntity)
+
+    @Query("DELETE FROM reports WHERE sha256 = :sha256 AND reporterPubkey = :reporterPubkey")
+    suspend fun deleteReportsBy(sha256: String, reporterPubkey: String)
+
+    @Query("SELECT COUNT(*) FROM reports WHERE sha256 = :sha256")
+    suspend fun reportCount(sha256: String): Int
 }
 
 /**

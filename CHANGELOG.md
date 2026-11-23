@@ -1,10 +1,14 @@
 ## Morganite 0.0.7
 
 - New Blossom server on port 24243 (next to the local cache on 24242): upload, mirror, media, list, delete and report endpoints (BUD-01/02/04/05/06/09)
-- Uploads are stored apart from the cache and are never pruned; writes are restricted to the public keys you allowlist
+- Uploads are stored apart from the cache and are never pruned; uploads and mirrors are restricted to the public keys you allowlist, and owners can always delete their own blobs
 - Missing blobs are still served through the cache's `xs`/`as` proxy hints
 - Optionally set a public URL so returned blob descriptors point at the right address
 - Fix starting the servers again after stopping them: a restarted Ktor engine now binds its port again
+- Fix HTML and XML blobs failing with a 500 error, and HEAD responses sending two conflicting `Content-Length` headers (both servers)
+- Each Blossom endpoint now advertises its methods on `OPTIONS` (`Allow`) and answers unsupported ones with 405, as BUD-01 requires
+- Follow the current Blossom spec: BUD-13 `PUT /<sha256>` uploads and `POST /<sha256>` mirroring (http(s) URLs and `blossom:` URIs), BUD-12 `cursor`/`limit` paging for `/list`, `201 Created` for new blobs, 409/411/502 status codes, origin MIME types for mirrors, and `.bin` URLs for unknown types
+- Stricter for clients: authorization tokens dated in the future are rejected, and mirrors refuse to fetch from the device or the local network
 
 ## Morganite 0.0.6
 

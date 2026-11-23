@@ -43,19 +43,28 @@ class UploadStore(context: Context) {
 
     fun exists(hash: String): Boolean = get(hash) != null
 
-    /** Moves an already-hashed temp file into the store, replacing any existing copy. */
-    fun put(tempFile: File, hash: String) {
+    /**
+     * Moves an already-hashed temp file into the store. Returns true when the blob
+     * was newly stored, false when it was already there (same hash, so same bytes:
+     * the existing file is kept and the temp file dropped). Decided under the lock,
+     * so two concurrent uploads of one blob cannot both report "created".
+     */
+    fun put(tempFile: File, hash: String): Boolean {
         try {
             val incomingSize = tempFile.length()
             synchronized(lock) {
                 val target = File(uploadDir, hash)
-                val replacedSize = if (target.exists()) target.length() else 0L
+                if (target.exists()) {
+                    tempFile.delete()
+                    return false
+                }
                 Files.move(
                     tempFile.toPath(),
                     target.toPath(),
                     StandardCopyOption.REPLACE_EXISTING,
                 )
-                _size.value += incomingSize - replacedSize
+                _size.value += incomingSize
+                return true
             }
         } catch (e: IOException) {
             if (tempFile.exists()) tempFile.delete()
@@ -78,7 +87,14 @@ class UploadStore(context: Context) {
     }
 
     /** True when [bytes] more can be stored without filling the device up. */
-    fun hasSpaceFor(bytes: Long): Boolean = uploadDir.usableSpace - bytes > MIN_FREE_SPACE_BYTES
+    fun hasSpaceFor(bytes: Long): Boolean = bytes <= availableBytes()
+
+    /**
+     * How many bytes one more blob may take: the free space minus the reserve.
+     * Bodies are streamed against this limit, so an upload or mirror without a
+     * (truthful) length cannot fill the device up either.
+     */
+    fun availableBytes(): Long = (uploadDir.usableSpace - MIN_FREE_SPACE_BYTES).coerceAtLeast(0L)
 
     companion object {
         /** Keep at least 100 MB free on the device for everything else. */

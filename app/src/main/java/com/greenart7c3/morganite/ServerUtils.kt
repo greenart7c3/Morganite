@@ -11,10 +11,20 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.greenart7c3.morganite.logs.MorganiteLog
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.appendIfAbsent
+import io.ktor.server.response.respond
+import okhttp3.Interceptor
+import okhttp3.Response
+import java.io.IOException
 import java.net.BindException
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.SocketTimeoutException
@@ -32,6 +42,80 @@ internal const val BLOSSOM_PORT_IN_USE_NOTIFICATION_ID = 3
 internal const val COPY_BUFFER_SIZE = 64 * 1024
 
 private val HEX_DIGITS = "0123456789abcdef".toCharArray()
+
+/**
+ * A body or download was larger than the server is willing (or has room) to
+ * store. Thrown while streaming, so the copy stops instead of filling the disk.
+ */
+internal class SizeLimitExceededException(val limit: Long) : IOException("Larger than $limit bytes")
+
+/** A mirror fetch reached an address on the device or the local network (SSRF guard). */
+internal class BlockedAddressException(address: InetAddress) : IOException("Refusing to fetch from non-public address $address")
+
+/**
+ * True for addresses a server-side fetch must not reach (BUD-04 security
+ * considerations): this device, the LAN, link-local (cloud metadata), carrier NAT,
+ * multicast and reserved ranges, for IPv4 and IPv6.
+ */
+internal fun InetAddress.isNonPublic(): Boolean {
+    if (isAnyLocalAddress || isLoopbackAddress || isLinkLocalAddress || isSiteLocalAddress || isMulticastAddress) {
+        return true
+    }
+    val bytes = address
+    return when (this) {
+        is Inet4Address -> isNonPublicIpv4(bytes)
+        is Inet6Address -> {
+            val first = bytes[0].toInt() and 0xff
+            when {
+                // fc00::/7 unique local addresses.
+                (first and 0xfe) == 0xfc -> true
+                // ::ffff:a.b.c.d (mapped), ::a.b.c.d (compatible) and 64:ff9b::/96
+                // (NAT64) carry an IPv4 address in their last four bytes.
+                bytes.copyOfRange(0, 10).all { it == 0.toByte() } ||
+                    (bytes.copyOfRange(0, 12).contentEquals(NAT64_PREFIX)) ->
+                    isNonPublicIpv4(bytes.copyOfRange(12, 16))
+                else -> false
+            }
+        }
+        else -> false
+    }
+}
+
+private val NAT64_PREFIX = byteArrayOf(0, 0x64, 0xff.toByte(), 0x9b.toByte(), 0, 0, 0, 0, 0, 0, 0, 0)
+
+private fun isNonPublicIpv4(bytes: ByteArray): Boolean {
+    val a = bytes[0].toInt() and 0xff
+    val b = bytes[1].toInt() and 0xff
+    val c = bytes[2].toInt() and 0xff
+    return a == 0 || // 0.0.0.0/8 "this network"
+        a == 10 ||
+        a == 127 ||
+        (a == 100 && b in 64..127) || // 100.64.0.0/10 carrier-grade NAT
+        (a == 169 && b == 254) ||
+        (a == 172 && b in 16..31) ||
+        (a == 192 && b == 168) ||
+        (a == 192 && b == 0 && c == 0) || // 192.0.0.0/24 protocol assignments
+        (a == 198 && (b == 18 || b == 19)) || // 198.18.0.0/15 benchmarking
+        a >= 224 // multicast, reserved and broadcast
+}
+
+/**
+ * OkHttp network interceptor that refuses to talk to [isNonPublic] addresses. As a
+ * network interceptor it sees the address actually connected to, after DNS and on
+ * every redirect hop, so DNS rebinding and redirects cannot get around it. Calls
+ * through a proxy (Tor) are skipped: the peer is then the local SOCKS proxy, and
+ * the destination is resolved by the proxy, not on this device's network.
+ */
+internal object PrivateAddressGuard : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val route = chain.connection()?.route()
+        if (route != null && route.proxy.type() == Proxy.Type.DIRECT) {
+            val address = route.socketAddress.address
+            if (address != null && address.isNonPublic()) throw BlockedAddressException(address)
+        }
+        return chain.proceed(chain.request())
+    }
+}
 
 internal fun ByteArray.toHex(): String {
     val out = CharArray(size * 2)
@@ -121,11 +205,27 @@ internal fun cancelPortInUseNotification(notificationId: Int) {
  * Blossom clients are web apps as often as native ones, so every response of the
  * Blossom server carries CORS headers (BUD-01 requires the preflight answers).
  */
-internal fun ApplicationCall.applyCorsHeaders() {
+internal fun ApplicationCall.applyCorsHeaders(methods: String = DEFAULT_CORS_METHODS) {
     response.headers.appendIfAbsent("Access-Control-Allow-Origin", "*")
-    response.headers.appendIfAbsent("Access-Control-Allow-Methods", "GET, HEAD, PUT, DELETE")
+    response.headers.appendIfAbsent("Access-Control-Allow-Methods", methods)
     response.headers.appendIfAbsent("Access-Control-Allow-Headers", "Authorization, *")
+    // Browsers hide response headers from scripts unless exposed: `Allow` is
+    // needed for BUD-01 feature discovery and `X-Reason` to show errors.
+    response.headers.appendIfAbsent("Access-Control-Expose-Headers", "Allow, X-Reason, *")
     response.headers.appendIfAbsent("Access-Control-Max-Age", "86400")
+}
+
+internal const val DEFAULT_CORS_METHODS = "GET, HEAD, PUT, DELETE"
+
+/**
+ * BUD-01 feature discovery: an `OPTIONS` answer for one endpoint, listing exactly
+ * the [methods] it supports (OPTIONS included) in both `Allow` and
+ * `Access-Control-Allow-Methods`, with no body.
+ */
+internal suspend fun ApplicationCall.respondOptions(methods: String) {
+    response.headers.appendIfAbsent(HttpHeaders.Allow, methods)
+    applyCorsHeaders(methods)
+    respond(HttpStatusCode.NoContent)
 }
 
 /**

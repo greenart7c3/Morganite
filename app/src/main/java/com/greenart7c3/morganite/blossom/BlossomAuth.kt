@@ -21,9 +21,6 @@ internal const val BLOSSOM_AUTH_KIND = 24242
 /** Prefix of the `Authorization` header carrying the base64-encoded auth event. */
 internal const val AUTH_HEADER_SCHEME = "Nostr "
 
-/** Clock skew tolerated for `created_at` values that are slightly in the future. */
-internal const val AUTH_MAX_CLOCK_SKEW_SECONDS = 60L
-
 /**
  * The parts of a kind-24242 authorization event the rules care about. Kept as a
  * plain data holder so the rules can be unit-tested without parsing or verifying
@@ -54,6 +51,9 @@ internal sealed interface BlossomAuthOutcome {
  * @param hash blob hash the request targets, or null when it is not known yet
  *   (an upload only learns its hash after the body was hashed).
  * @param host value of the request's Host header, used to match `server` tags.
+ * @param publicBaseUrl the public URL the user configured (blank when unset). A
+ *   `server` tag naming it is accepted too: behind a tunnel or reverse proxy the
+ *   Host header is often rewritten to the device's own address.
  * @param requireAllowlist true for write verbs, which are restricted to the
  *   pubkeys the user allowed.
  * @return null when the event authorizes the request, otherwise the denial.
@@ -66,8 +66,10 @@ internal fun checkBlossomAuth(
     allowedPubkeys: Set<String>,
     requireAllowlist: Boolean,
     nowSeconds: Long,
+    publicBaseUrl: String = "",
 ): BlossomAuthOutcome {
-    if (event.createdAt > nowSeconds + AUTH_MAX_CLOCK_SKEW_SECONDS) {
+    // BUD-11: created_at MUST be in the past. No clock skew is tolerated.
+    if (event.createdAt > nowSeconds) {
         return denied(401, "Authorization event is from the future")
     }
     val expiration = event.expiration
@@ -81,7 +83,9 @@ internal fun checkBlossomAuth(
     if (hash != null && hash !in event.hashes) {
         return denied(401, "Authorization event does not cover this blob")
     }
-    if (event.servers.isNotEmpty() && !event.servers.any { serverTagMatches(it, host) }) {
+    if (event.servers.isNotEmpty() &&
+        !event.servers.any { serverTagMatches(it, host) || serverTagMatches(it, publicBaseUrl) }
+    ) {
         return denied(401, "Authorization event is for another server")
     }
     if (requireAllowlist && event.pubkey !in allowedPubkeys) {

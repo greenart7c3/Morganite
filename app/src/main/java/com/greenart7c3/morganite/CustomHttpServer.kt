@@ -19,6 +19,7 @@ import com.vitorpamplona.quartz.nipB7Blossom.BlossomServersEvent
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.OutgoingContent
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.ApplicationStarted
 import io.ktor.server.application.ApplicationStopped
@@ -98,6 +99,9 @@ private const val TOR_CALL_TIMEOUT_MS = 5 * 60_000L
 // local client are retried (see RetryableTimeoutException).
 private const val MAX_FETCH_ATTEMPTS = 2
 private const val RETRY_DELAY_MS = 1_000L
+
+/** A blob downloaded by [CustomHttpServer.downloadToTemp], with the origin's Content-Type header. */
+internal data class DownloadedBlob(val file: File, val sha256: String, val contentType: String?)
 
 /** A fetch timed out before anything was sent to the local client, so the attempt can be retried. */
 private class RetryableTimeoutException(cause: Throwable) : Exception(cause)
@@ -656,10 +660,20 @@ class CustomHttpServer(
 
     /**
      * Downloads [url] into a temp file and returns it together with the SHA-256 of
-     * its content, or null when the download failed. Used by the Blossom server's
-     * BUD-04 mirror endpoint, which can only name the blob after hashing it.
+     * its content and the origin's Content-Type, or null when the download failed.
+     * Used by the Blossom server's mirror endpoints (BUD-04 `PUT /mirror`, BUD-13
+     * `POST /<sha256>`), which only trust a blob after hashing it.
+     *
+     * Direct connections to this device or the local network are refused
+     * ([PrivateAddressGuard]), on every redirect hop: the URL comes from a client.
+     *
+     * @param expectedSize when known (a BUD-10 `sz` hint), a response whose
+     *   Content-Length differs is skipped before downloading it.
+     * @throws SizeLimitExceededException when the blob is larger than [maxBytes],
+     *   judged from the response's Content-Length and again while copying (the
+     *   header can be missing or wrong).
      */
-    internal suspend fun downloadToTemp(url: String): Pair<File, String>? {
+    internal suspend fun downloadToTemp(url: String, maxBytes: Long, expectedSize: Long? = null): DownloadedBlob? {
         val useTor = url.contains(".onion") || settingsManager.settings.value.useTorForAllUrls
         val needsTor = settingsManager.settings.value.useTor && useTor
         MorganiteLog.d(Morganite.TAG, "Downloading $url (Use Tor: $useTor)")
@@ -671,7 +685,7 @@ class CustomHttpServer(
             if (needsTor) ensureTorReady()
             val client = if (useTor) torClient else rootClient
             try {
-                return downloadToTempOnce(client, url)
+                return downloadToTempOnce(client, url, maxBytes, expectedSize)
             } catch (e: RetryableTimeoutException) {
                 if (attempt >= MAX_FETCH_ATTEMPTS) {
                     MorganiteLog.w(Morganite.TAG, "Download from $url timed out $attempt times, giving up")
@@ -685,29 +699,49 @@ class CustomHttpServer(
     }
 
     // Runs on Dispatchers.IO: OkHttp's execute() and the stream copy are blocking.
-    private suspend fun downloadToTempOnce(client: OkHttpClient, url: String): Pair<File, String>? = withContext(Dispatchers.IO) {
+    private suspend fun downloadToTempOnce(
+        client: OkHttpClient,
+        url: String,
+        maxBytes: Long,
+        expectedSize: Long?,
+    ): DownloadedBlob? = withContext(Dispatchers.IO) {
         try {
-            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            // newBuilder() shares the connection pool and dispatcher, so this is cheap.
+            val guarded = client.newBuilder().addNetworkInterceptor(PrivateAddressGuard).build()
+            guarded.newCall(Request.Builder().url(url).build()).execute().use { response ->
                 if (!response.isSuccessful) {
                     MorganiteLog.d(Morganite.TAG, "Download failed from $url: ${response.code}")
                     return@withContext null
                 }
+                val declaredLength = response.body.contentLength()
+                if (declaredLength > maxBytes) throw SizeLimitExceededException(maxBytes)
+                if (expectedSize != null && declaredLength >= 0 && declaredLength != expectedSize) {
+                    MorganiteLog.d(Morganite.TAG, "Skipping $url: $declaredLength bytes, expected $expectedSize")
+                    return@withContext null
+                }
+                val contentType = response.header("Content-Type")
 
                 val tempFile = File.createTempFile("download-", ".tmp")
                 try {
                     val digest = MessageDigest.getInstance("SHA-256")
+                    var total = 0L
                     response.body.byteStream().use { inputStream ->
                         tempFile.outputStream().use { fileOut ->
                             val buffer = ByteArray(COPY_BUFFER_SIZE)
                             while (true) {
                                 val bytesRead = inputStream.read(buffer)
                                 if (bytesRead == -1) break
+                                total += bytesRead
+                                if (total > maxBytes) throw SizeLimitExceededException(maxBytes)
                                 digest.update(buffer, 0, bytesRead)
                                 fileOut.write(buffer, 0, bytesRead)
                             }
                         }
                     }
-                    tempFile to digest.digest().toHex()
+                    DownloadedBlob(tempFile, digest.digest().toHex(), contentType)
+                } catch (e: SizeLimitExceededException) {
+                    tempFile.delete()
+                    throw e
                 } catch (e: Exception) {
                     MorganiteLog.e(Morganite.TAG, "Error while downloading from $url", e)
                     if (tempFile.exists()) tempFile.delete()
@@ -716,6 +750,9 @@ class CustomHttpServer(
                 }
             }
         } catch (e: RetryableTimeoutException) {
+            throw e
+        } catch (e: SizeLimitExceededException) {
+            MorganiteLog.w(Morganite.TAG, "Download from $url is larger than $maxBytes bytes, aborted")
             throw e
         } catch (e: Exception) {
             MorganiteLog.e(Morganite.TAG, "Network error downloading from $url", e)
@@ -729,10 +766,13 @@ class CustomHttpServer(
      * server: [localLookup] resolves a hash to a file within whichever stores that
      * server owns, and anything missing is fetched from the `xs`/`as` hints (and
      * ends up in the cache, since a proxied blob has no upload owner).
+     * [mimeTypeOf] picks the Content-Type of a local file; the Blossom server uses
+     * it to serve uploads with the type recorded at upload time.
      */
     internal suspend fun serveBlob(
         call: ApplicationCall,
         localLookup: (String) -> File? = fileStore::getFileByHash,
+        mimeTypeOf: suspend (hash: String, file: File) -> String = { _, file -> fileStore.detectMimeType(file) },
     ) {
         val path = call.request.path() // e.g., "/b1674...f553.pdf"
         MorganiteLog.d(Morganite.TAG, "GET request: $path")
@@ -753,7 +793,7 @@ class CustomHttpServer(
                 return call.respond(HttpStatusCode.NotModified)
             }
 
-            val mimeType = fileStore.detectMimeType(file)
+            val mimeType = mimeTypeOf(hash, file)
             MorganiteLog.d(Morganite.TAG, "Serving $hash from local storage ($mimeType)")
             call.respondFile(file) {
                 call.response.headers.appendIfAbsent(HttpHeaders.ContentType, mimeType)
@@ -793,6 +833,7 @@ class CustomHttpServer(
     internal suspend fun headBlob(
         call: ApplicationCall,
         localLookup: (String) -> File? = fileStore::getFileByHash,
+        mimeTypeOf: suspend (hash: String, file: File) -> String = { _, file -> fileStore.detectMimeType(file) },
     ) {
         val path = call.request.path()
         MorganiteLog.d(Morganite.TAG, "HEAD request: $path")
@@ -842,13 +883,23 @@ class CustomHttpServer(
             return call.respond(HttpStatusCode.NotFound)
         }
 
-        val mimeType = fileStore.detectMimeType(file)
+        val mimeType = mimeTypeOf(hash, file)
         MorganiteLog.d(Morganite.TAG, "HEAD response for $hash: $mimeType, ${file.length()} bytes")
 
-        call.response.status(HttpStatusCode.OK)
-        call.response.headers.appendIfAbsent(HttpHeaders.ContentType, mimeType)
-        call.response.headers.appendIfAbsent(HttpHeaders.ContentLength, file.length().toString())
+        // Answer with a body-less content that carries the blob's length. Appending
+        // Content-Length by hand and never responding made Ktor add its own
+        // "Content-Length: 0" for the empty response, so every HEAD carried two
+        // conflicting lengths, which strict clients (Node's fetch) reject.
+        val length = file.length()
+        val type = runCatching { ContentType.parse(mimeType) }.getOrDefault(ContentType.Application.OctetStream)
         call.response.headers.appendIfAbsent(HttpHeaders.ETag, "\"$hash\"")
+        call.respond(
+            object : OutgoingContent.NoContent() {
+                override val status = HttpStatusCode.OK
+                override val contentType = type
+                override val contentLength = length
+            },
+        )
     }
 
     fun startMonitoring() {
