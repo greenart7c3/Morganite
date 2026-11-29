@@ -1,6 +1,8 @@
 package com.greenart7c3.morganite.service
 
 import android.content.Context
+import com.greenart7c3.morganite.Morganite
+import com.greenart7c3.morganite.logs.MorganiteLog
 import com.vitorpamplona.quartz.utils.sha256.pool
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -91,7 +93,15 @@ class AndroidFileStore(
     }
 
     override fun detectMimeType(file: File): String {
-        return tika.detect(file)
+        // Tika's XML/HTML detection needs javax.xml.stream, which Android does not
+        // ship: it fails with a NoClassDefFoundError (an Error, not an Exception),
+        // which used to turn every GET/HEAD of an HTML or XML blob into a 500.
+        return try {
+            tika.detect(file)
+        } catch (t: Throwable) {
+            MorganiteLog.w(Morganite.TAG, "Could not detect the MIME type of ${file.name}: $t")
+            OCTET_STREAM
+        }
     }
 
     override fun clear() {
@@ -124,5 +134,6 @@ class AndroidFileStore(
     companion object {
         private const val MAX_CACHE_SIZE_BYTES = 1024L * 1024L * 1024L
         private const val PRUNE_TARGET_SIZE_BYTES = 850L * 1024L * 1024L
+        private const val OCTET_STREAM = "application/octet-stream"
     }
 }

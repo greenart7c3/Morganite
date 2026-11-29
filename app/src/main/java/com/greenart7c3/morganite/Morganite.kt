@@ -6,6 +6,9 @@ import androidx.core.content.ContextCompat
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.greenart7c3.morganite.blossom.BlossomDatabase
+import com.greenart7c3.morganite.blossom.BlossomServer
+import com.greenart7c3.morganite.blossom.UploadStore
 import com.greenart7c3.morganite.logs.LogCleanupWorker
 import com.greenart7c3.morganite.logs.LogDatabase
 import com.greenart7c3.morganite.logs.LogEntry
@@ -18,6 +21,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -28,6 +33,9 @@ import java.util.concurrent.TimeUnit
 
 class Morganite : Application() {
     lateinit var httpServer: CustomHttpServer
+    lateinit var blossomServer: BlossomServer
+    lateinit var uploadStore: UploadStore
+    lateinit var blossomDatabase: BlossomDatabase
     lateinit var settingsManager: SettingsManager
     lateinit var logDatabase: LogDatabase
     val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -55,9 +63,31 @@ class Morganite : Application() {
         settingsManager = SettingsManager(this)
         scheduleLogCleanup()
         startService()
+        uploadStore = UploadStore(this)
+        blossomDatabase = BlossomDatabase.getInstance(this)
         httpServer = CustomHttpServer(AndroidFileStore(this), settingsManager)
+        blossomServer = BlossomServer(uploadStore, httpServer, blossomDatabase, settingsManager)
         scope.launch {
             httpServer.start()
+            if (settingsManager.settings.value.blossomEnabled) {
+                blossomServer.start()
+            }
+        }
+        // Toggling the Blossom server in the UI starts/stops it without touching
+        // the cache. The first emission is skipped: app startup already decided
+        // above, and the cache may not be up yet at that point.
+        scope.launch {
+            settingsManager.settings
+                .map { it.blossomEnabled }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { enabled ->
+                    if (enabled) {
+                        if (httpServer.isRunning.value) blossomServer.start()
+                    } else {
+                        blossomServer.stop()
+                    }
+                }
         }
     }
 
