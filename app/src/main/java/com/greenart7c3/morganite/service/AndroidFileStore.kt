@@ -111,6 +111,21 @@ class AndroidFileStore(
         }
     }
 
+    override fun list(): List<StoredBlob> = listBlobs(blobDir)
+
+    override fun delete(hash: String): Boolean {
+        synchronized(lock) {
+            val file = File(blobDir, hash)
+            if (!file.isFile) return false
+            val size = file.length()
+            val deleted = file.delete()
+            if (deleted) {
+                _size.value = (_size.value - size).coerceAtLeast(0L)
+            }
+            return deleted
+        }
+    }
+
     // Must be called while holding [lock]. The directory is only listed when the
     // tracked size actually crosses the limit, instead of on every single save;
     // the fresh listing also re-syncs the tracked size in case it drifted.
@@ -132,6 +147,20 @@ class AndroidFileStore(
     }
 
     companion object {
+        /**
+         * Lists the blobs in [dir] without touching them (reading `lastModified`
+         * never bumps it). Only names that look like a SHA-256 are blobs; anything
+         * else, such as a half-written temp file, is skipped.
+         */
+        fun listBlobs(dir: File): List<StoredBlob> {
+            val files = dir.listFiles() ?: return emptyList()
+            return files
+                .filter { it.isFile && BLOB_NAME.matches(it.name) }
+                .map { StoredBlob(hash = it.name, file = it, size = it.length(), lastModified = it.lastModified()) }
+                .sortedByDescending { it.lastModified }
+        }
+
+        private val BLOB_NAME = Regex("^[0-9a-f]{64}$")
         private const val MAX_CACHE_SIZE_BYTES = 1024L * 1024L * 1024L
         private const val PRUNE_TARGET_SIZE_BYTES = 850L * 1024L * 1024L
         private const val OCTET_STREAM = "application/octet-stream"

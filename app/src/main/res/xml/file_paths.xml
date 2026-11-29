@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared with other apps only through the file browser's "Open with" action. -->
+<paths>
+    <files-path name="blobs" path="blobs/" />
+    <files-path name="uploads" path="uploads/" />
+</paths>

@@ -9,6 +9,7 @@
 - Each Blossom endpoint now advertises its methods on `OPTIONS` (`Allow`) and answers unsupported ones with 405, as BUD-01 requires
 - Follow the current Blossom spec: BUD-13 `PUT /<sha256>` uploads and `POST /<sha256>` mirroring (http(s) URLs and `blossom:` URIs), BUD-12 `cursor`/`limit` paging for `/list`, `201 Created` for new blobs, 409/411/502 status codes, origin MIME types for mirrors, and `.bin` URLs for unknown types
 - Stricter for clients: authorization tokens dated in the future are rejected, and mirrors refuse to fetch from the device or the local network
+- New file browser: see everything in the Blossom uploads and the cache, with image, video, audio-cover and text previews, details (type, size, date, hash, URL, owners, reports), and actions to open, share, copy or delete a file
 
 ## Morganite 0.0.6
 

@@ -9,6 +9,8 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
+import kotlinx.coroutines.flow.Flow
 
 /**
  * One owner of one stored blob. A blob may be uploaded by several pubkeys, so the
@@ -79,6 +81,26 @@ interface UploadDao {
 
     @Query("DELETE FROM uploads WHERE sha256 = :sha256 AND pubkey = :pubkey")
     suspend fun deleteOwner(sha256: String, pubkey: String)
+
+    /** Every owner row, for the file browser. Re-emits whenever an upload is added or removed. */
+    @Query("SELECT * FROM uploads ORDER BY uploaded DESC")
+    fun observeAll(): Flow<List<UploadEntity>>
+
+    @Query("SELECT COUNT(*) FROM reports WHERE sha256 = :sha256")
+    fun observeReportCount(sha256: String): Flow<Int>
+
+    /** Drops a blob from the database entirely: every owner and every report. */
+    @Transaction
+    suspend fun deleteBlob(sha256: String) {
+        deleteAllOwners(sha256)
+        deleteAllReports(sha256)
+    }
+
+    @Query("DELETE FROM uploads WHERE sha256 = :sha256")
+    suspend fun deleteAllOwners(sha256: String)
+
+    @Query("DELETE FROM reports WHERE sha256 = :sha256")
+    suspend fun deleteAllReports(sha256: String)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertReport(entity: ReportEntity)

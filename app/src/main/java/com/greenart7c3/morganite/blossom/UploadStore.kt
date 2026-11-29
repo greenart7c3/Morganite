@@ -3,6 +3,8 @@ package com.greenart7c3.morganite.blossom
 import android.content.Context
 import com.greenart7c3.morganite.logs.MorganiteLog
 import com.greenart7c3.morganite.Morganite
+import com.greenart7c3.morganite.service.AndroidFileStore
+import com.greenart7c3.morganite.service.StoredBlob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +44,9 @@ class UploadStore(context: Context) {
     }
 
     fun exists(hash: String): Boolean = get(hash) != null
+
+    /** Every stored upload, newest first. */
+    fun list(): List<StoredBlob> = AndroidFileStore.listBlobs(uploadDir)
 
     /**
      * Moves an already-hashed temp file into the store. Returns true when the blob

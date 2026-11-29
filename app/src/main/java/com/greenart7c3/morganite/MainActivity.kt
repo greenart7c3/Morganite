@@ -2,6 +2,7 @@ package com.greenart7c3.morganite
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -30,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.greenart7c3.morganite.blossom.BLOSSOM_SERVER_PORT
 import com.greenart7c3.morganite.blossom.normalizePubkeyHex
 import com.greenart7c3.morganite.models.Settings
+import com.greenart7c3.morganite.ui.files.FilesScreen
 import com.greenart7c3.morganite.ui.theme.MorganiteTheme
 import kotlinx.coroutines.launch
 import java.text.DecimalFormat
@@ -60,6 +63,14 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(Unit) {
                     permissionLauncher.launch("android.permission.POST_NOTIFICATIONS")
+                }
+
+                // No navigation library: the file browser is the only other screen.
+                var showFiles by rememberSaveable { mutableStateOf(false) }
+                if (showFiles) {
+                    BackHandler { showFiles = false }
+                    FilesScreen(onBack = { showFiles = false })
+                    return@MorganiteTheme
                 }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
@@ -92,7 +103,10 @@ class MainActivity : ComponentActivity() {
                         LazyColumn(state = lazyListState) {
                             item {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    CacheSection(onClearStorage = { showClearDialog = true })
+                                    CacheSection(
+                                        onClearStorage = { showClearDialog = true },
+                                        onBrowseFiles = { showFiles = true },
+                                    )
                                     Spacer(modifier = Modifier.height(16.dp))
                                     ServerControls(
                                         isRunning = isRunning || blossomRunning,
@@ -145,16 +159,22 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun CacheSection(onClearStorage: () -> Unit) {
+private fun CacheSection(onClearStorage: () -> Unit, onBrowseFiles: () -> Unit) {
     val storageSize by Morganite.instance.httpServer.fileStore.size.collectAsStateWithLifecycle()
     Text(stringResource(R.string.storage_used_mb, DecimalFormat("#.###").format(storageSize / (1024.0 * 1024.0))))
 
     Spacer(modifier = Modifier.height(8.dp))
 
-    ElevatedButton(
-        onClick = onClearStorage,
-        content = { Text(stringResource(R.string.clear_storage)) },
-    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ElevatedButton(
+            onClick = onBrowseFiles,
+            content = { Text(stringResource(R.string.browse_files)) },
+        )
+        ElevatedButton(
+            onClick = onClearStorage,
+            content = { Text(stringResource(R.string.clear_storage)) },
+        )
+    }
 }
 
 @Composable
