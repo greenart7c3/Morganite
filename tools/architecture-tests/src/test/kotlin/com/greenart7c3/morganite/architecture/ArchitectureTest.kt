@@ -107,6 +107,26 @@ class ArchitectureTest {
         assertTrue("ViewModel subclasses must end in ViewModel:\n" + misnamed.joinToString("\n"), misnamed.isEmpty())
     }
 
+    @Test
+    fun `OkHttp clients are built only in TorHttpClients with PrivateAddressGuard`() {
+        val builders = appSources
+            .filter { file -> okHttpBuilder.containsMatchIn(file.text) }
+            .map { it.relativePath() }
+            .toSet()
+
+        assertRatchet(
+            "Construct OkHttpClient only in TorHttpClients so Tor routing and PrivateAddressGuard cannot be bypassed:",
+            builders,
+            setOf("TorHttpClients.kt"),
+        )
+
+        val torHttpClients = appSources.single { it.relativePath() == "TorHttpClients.kt" }
+        assertTrue(
+            "TorHttpClients.blobFetchClient must install PrivateAddressGuard as a network interceptor",
+            privateAddressGuardInstall.containsMatchIn(torHttpClients.text),
+        )
+    }
+
     private fun String.isComposeUiAndNotText(): Boolean = startsWith("androidx.compose.ui.") && !startsWith("androidx.compose.ui.text.")
 
     private companion object {
@@ -140,6 +160,10 @@ class ArchitectureTest {
         val containerCast = Regex("""\bas\??\s+(com\.greenart7c3\.morganite\.)?Morganite\b""")
 
         val unimportedMorganiteExtension = Regex("""(?<![\w-])morganite(?![\w-])""")
+
+        val okHttpBuilder = Regex("""\bOkHttpClient(\.Builder)?\(""")
+
+        val privateAddressGuardInstall = Regex("""addNetworkInterceptor\(\s*PrivateAddressGuard\s*\)""")
 
         val databaseInUi = emptySet<String>()
 

@@ -161,7 +161,7 @@ kover {
         total {
             verify {
                 rule {
-                    minBound(5)
+                    minBound(8)
                 }
             }
         }
