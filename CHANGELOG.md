@@ -11,6 +11,8 @@
 - Stricter for clients: authorization tokens dated in the future are rejected, and mirrors refuse to fetch from the device or the local network
 - Built-in Tor now runs Arti (Tor in Rust) in-process instead of tor-android's C tor, as in Citrine; its SOCKS proxy only accepts Morganite's per-start credentials, so other apps cannot use it
 - Optionally expose the Blossom server over Tor: it gets a stable .onion address (shown in the Tor section) through an onion service running in Arti
+- Security: fetches from `xs`/`as` hints (cache and Blossom server) now refuse this device and the local network, like mirrors already did, so neither port can be used to read pages from your LAN
+- New file browser: see everything in the Blossom uploads and the cache, with image, video, audio-cover and text previews, details (type, size, date, hash, URL, owners, reports), and actions to open, share, copy or delete a file
 
 ## Morganite 0.0.6
 

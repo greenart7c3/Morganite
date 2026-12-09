@@ -398,6 +398,23 @@ class CustomHttpServer(
     }
 
     /**
+     * The client for fetching a blob from a server a client named: `xs` hints,
+     * `as` authors' server lists (kind 10063 events anyone can publish), and the
+     * Blossom mirror endpoints. Direct connections to this device or the local
+     * network are refused ([PrivateAddressGuard]), on every redirect hop.
+     * Without this, anyone who can reach either port could have the device fetch
+     * its own LAN or localhost and relay the answer back: proxied bytes are
+     * streamed before the hash is checked, with permissive CORS headers.
+     *
+     * Relay websockets keep the unguarded clients.
+     */
+    private fun blobFetchClient(useTor: Boolean): OkHttpClient {
+        val client = if (useTor) torClient else rootClient
+        // newBuilder() shares the connection pool and dispatcher, so this is cheap.
+        return client.newBuilder().addNetworkInterceptor(PrivateAddressGuard).build()
+    }
+
+    /**
      * Runs a fetch, retrying it when it fails with a timeout before anything was
      * sent to the local client. A timeout on a Tor-routed request usually means
      * the circuit/rendezvous to the onion service was not established in time,
@@ -417,7 +434,7 @@ class CustomHttpServer(
             // the first try raced Tor's bootstrap, the retry gets a client built
             // with the real SOCKS port instead of the default-port guess.
             if (needsTor) ensureTorReady()
-            val client = if (useTor) torClient else rootClient
+            val client = blobFetchClient(useTor)
             try {
                 return fetch(client)
             } catch (e: RetryableTimeoutException) {
@@ -664,7 +681,7 @@ class CustomHttpServer(
             // Re-check Tor readiness and re-pick the client on every attempt, like
             // fetchWithRetry does for the cache fills.
             if (needsTor) ensureTorReady()
-            val client = if (useTor) torClient else rootClient
+            val client = blobFetchClient(useTor)
             try {
                 return downloadToTempOnce(client, url, maxBytes, expectedSize)
             } catch (e: RetryableTimeoutException) {
@@ -687,9 +704,7 @@ class CustomHttpServer(
         expectedSize: Long?,
     ): DownloadedBlob? = withContext(Dispatchers.IO) {
         try {
-            // newBuilder() shares the connection pool and dispatcher, so this is cheap.
-            val guarded = client.newBuilder().addNetworkInterceptor(PrivateAddressGuard).build()
-            guarded.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
                 if (!response.isSuccessful) {
                     MorganiteLog.d(Morganite.TAG, "Download failed from $url: ${response.code}")
                     return@withContext null

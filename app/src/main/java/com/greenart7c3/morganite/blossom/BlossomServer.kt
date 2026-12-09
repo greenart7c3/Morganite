@@ -7,6 +7,7 @@ import com.greenart7c3.morganite.applyCorsHeaders
 import com.greenart7c3.morganite.cancelPortInUseNotification
 import com.greenart7c3.morganite.canBindPort
 import com.greenart7c3.morganite.BLOSSOM_PORT_IN_USE_NOTIFICATION_ID
+import com.greenart7c3.morganite.localIpv4Address
 import com.greenart7c3.morganite.logs.MorganiteLog
 import com.greenart7c3.morganite.models.BlobDescriptor
 import com.greenart7c3.morganite.models.SettingsManager
@@ -785,6 +786,10 @@ class BlossomServer(
             uploaded = uploaded,
         )
     }
+
+    /** URL of a stored upload for the file browser, using this device's LAN address. */
+    fun urlFor(hash: String, type: String): String =
+        blobUrl(hash, type, localIpv4Address()?.let { "$it:$BLOSSOM_SERVER_PORT" })
 
     /**
      * Public URL of a blob: the configured base URL when the user set one (the
