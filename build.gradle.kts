@@ -135,7 +135,9 @@ tasks.register("detektBaselineAll") {
                 ?.sortedBy { it.name }
                 ?.forEach { baselineTaskFile ->
                     val text = baselineTaskFile.readText()
-                    idPattern.findAll(text).forEach { current += it.groupValues[1] }
+                    val currentSection = text.substringAfter("<CurrentIssues>", "")
+                        .substringBefore("</CurrentIssues>", "")
+                    idPattern.findAll(currentSection).forEach { current += it.groupValues[1] }
                     val manual = text.substringAfter("<ManuallySuppressedIssues>", "")
                         .substringBefore("</ManuallySuppressedIssues>", "")
                     idPattern.findAll(manual).forEach { suppressed += it.groupValues[1] }

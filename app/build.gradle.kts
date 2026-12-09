@@ -30,7 +30,6 @@ android {
         warningsAsErrors = true
         abortOnError = true
         disable += listOf(
-            "MissingTranslation",
             "LocalContextGetResourceValueCall",
             "AndroidGradlePluginVersion",
             "GradleDependency",

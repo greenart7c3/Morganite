@@ -36,16 +36,15 @@ class ArchitectureTest {
     fun `the ui package does not talk to the databases`() {
         val actual = appSources
             .filter { it.relativePath().startsWith("ui/") }
-            .filterNot { it.relativePath().endsWith("ViewModel.kt") }
             .filter { file ->
-                file.imports.any { it.name in databaseClasses } ||
+                file.imports.any { databaseImport.matches(it.name) } ||
                     databaseOrDaoCall.containsMatchIn(file.text)
             }
             .map { it.relativePath() }
             .toSet()
 
         assertRatchet(
-            "ui/ files must load data through a ViewModel or repository interface, not a Room DAO:",
+            "ui/ files must load data through narrow data/ interfaces and models, not Room databases, DAOs, or entities:",
             actual,
             databaseInUi,
         )
@@ -82,9 +81,9 @@ class ArchitectureTest {
     @Test
     fun `non-ui layers do not render Compose UI`() {
         val actual = appSources
-            .filter { file ->
+            .filterNot { file ->
                 val rel = file.relativePath()
-                nonUiPackages.any { rel.startsWith(it) }
+                rel.startsWith("ui/") || rel == "MainActivity.kt"
             }
             .filter { file -> file.imports.any { it.name.isComposeUiAndNotText() } }
             .map { it.relativePath() }
@@ -120,10 +119,22 @@ class ArchitectureTest {
             setOf("TorHttpClients.kt"),
         )
 
+        val relayClientUsers = appSources
+            .filter { file -> relayClientCall.containsMatchIn(file.text) }
+            .map { it.relativePath() }
+            .toSet()
+
+        assertRatchet(
+            "Unfiltered relayClient() may only be used for Nostr relay lookups, not blob fetches:",
+            relayClientUsers,
+            setOf("AuthorServerLookup.kt", "TorHttpClients.kt"),
+        )
+
         val torHttpClients = appSources.single { it.relativePath() == "TorHttpClients.kt" }
+        val blobFetchClient = torHttpClients.functions(includeNested = true).single { it.name == "blobFetchClient" }
         assertTrue(
             "TorHttpClients.blobFetchClient must install PrivateAddressGuard as a network interceptor",
-            privateAddressGuardInstall.containsMatchIn(torHttpClients.text),
+            privateAddressGuardInstall.containsMatchIn(blobFetchClient.text),
         )
     }
 
@@ -143,17 +154,13 @@ class ArchitectureTest {
             }
         }
 
-        val nonUiPackages = listOf("blossom/", "data/", "logs/", "service/", "tor/")
-
-        val databaseClasses = setOf(
-            "com.greenart7c3.morganite.blossom.BlossomDatabase",
-            "com.greenart7c3.morganite.blossom.UploadDao",
-            "com.greenart7c3.morganite.blossom.ReportDao",
-            "com.greenart7c3.morganite.logs.LogDatabase",
-            "com.greenart7c3.morganite.logs.LogDao",
+        val databaseImport = Regex(
+            """^com\.greenart7c3\.morganite\..*(Database|Dao|Entity)$|^com\.greenart7c3\.morganite\.logs\.LogEntry$""",
         )
 
-        val databaseOrDaoCall = Regex("""\.(uploadDao|reportDao|logDao)\(|\b(blossomDatabase|logDatabase)\b|\b(BlossomDatabase|LogDatabase)\.getInstance\(""")
+        val databaseOrDaoCall = Regex(
+            """\.\w+Dao\(|\b\w*Database\.getInstance\(|\b(blossomDatabase|logDatabase)\b""",
+        )
 
         val morganiteInstanceAccess = Regex("""\bMorganite\.instance\b""")
 
@@ -161,7 +168,9 @@ class ArchitectureTest {
 
         val unimportedMorganiteExtension = Regex("""(?<![\w-])morganite(?![\w-])""")
 
-        val okHttpBuilder = Regex("""\bOkHttpClient(\.Builder)?\(""")
+        val okHttpBuilder = Regex("""\bOkHttpClient(\.Builder)?\(|\.newBuilder\(""")
+
+        val relayClientCall = Regex("""\brelayClient\(""")
 
         val privateAddressGuardInstall = Regex("""addNetworkInterceptor\(\s*PrivateAddressGuard\s*\)""")
 

@@ -4,11 +4,10 @@
 # build.gradle.kts). Without buildUponDefaultConfig, every rule not listed here
 # is off.
 #
-# Existing violations live in each module's detekt-baseline.xml: new code is
-# checked, old code is grandfathered. Never add a new entry to a baseline by
-# hand; split the function or the class instead, and delete the matching entry
-# when you do. Baselines are regenerated (and only ever shrink) with
-# `./gradlew detektBaselineAll`, see AGENTS.md.
+# Every module's detekt-baseline.xml is kept empty. Fix findings in code by
+# splitting functions or classes rather than grandfathering them; never add a
+# new entry to a baseline by hand (`./gradlew detektBaselineAll` regenerates
+# baselines, see AGENTS.md).
 complexity:
   active: true
   ComplexCondition:

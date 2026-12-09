@@ -35,4 +35,6 @@ private fun walk(dir: File): Sequence<File> = dir.walkTopDown().onEnter { it.nam
 
 private fun kotlinFiles(dir: File): List<File> = walk(dir).filter { it.extension == "kt" }.sortedBy { it.path }.toList()
 
-private fun tokenFiles(dir: File): List<File> = walk(dir).filter { it.extension in TOKEN_EXTENSIONS }.toList()
+private fun tokenFiles(dir: File): List<File> = walk(dir)
+    .filter { it.extension in TOKEN_EXTENSIONS && it.name != "detekt-baseline.xml" }
+    .toList()

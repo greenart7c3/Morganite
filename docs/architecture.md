@@ -41,7 +41,8 @@ servers & storage   `CustomHttpServer` (port 24242), `BlossomServer` (port 24243
   `LocalServerController`, `LocalBlobRepository`).
 - Each top-level screen (`HomeScreen`, `FilesScreen`, `SettingsScreen`, `LogsScreen`)
   uses its own `*ViewModel` created via a `ViewModelProvider.Factory` taking those
-  interfaces, and renders a stateless content composable.
+  interfaces, and delegates rendering to a content composable that takes state and
+  callbacks without ViewModel or repository dependencies.
 - Manual constructor injection is used instead of Hilt to keep builds simple and
   reproducible.
 
@@ -83,13 +84,14 @@ servers & storage   `CustomHttpServer` (port 24242), `BlossomServer` (port 24243
   Every module's `detekt-baseline.xml` is empty; never add entries by hand.
 - **Architecture tests (Konsist):**
   `./gradlew :architecture-tests:test` (also part of `./gradlew test`) enforces:
-  - `ui/` (outside `*ViewModel.kt`) does not import or call Room databases or DAOs.
+  - `ui/` does not import or call Room databases, DAOs, or entities.
   - `Morganite.instance` is absent and `Context.morganite` is restricted to `MainActivity.kt`.
-  - Non-UI packages (`blossom/`, `data/`, `logs/`, `service/`, `tor/`) do not import
+  - Non-UI files (everything outside `ui/` and `MainActivity.kt`) do not import
     Compose UI (`androidx.compose.ui.*` except `androidx.compose.ui.text.*`).
   - All `ViewModel` subclasses are named `*ViewModel`.
-  - Production `OkHttpClient` creation stays in `TorHttpClients.kt`, where
-    `blobFetchClient` attaches `PrivateAddressGuard`.
+  - Production `OkHttpClient` construction and `.newBuilder()` stay in
+    `TorHttpClients.kt`, unfiltered `relayClient()` is restricted to
+    `AuthorServerLookup.kt`, and `blobFetchClient` attaches `PrivateAddressGuard`.
 - **Coverage (Kover):**
   `./gradlew koverXmlReport koverHtmlReport` builds a merged report (generated code
   excluded) under `build/reports/kover`, and `./gradlew :app:koverVerify` enforces
