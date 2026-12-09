@@ -5,21 +5,15 @@
     <ID>ComplexCondition:FilesScreen.kt:kind == BlobKind.VIDEO || kind == BlobKind.AUDIO || (image == null &amp;&amp; kind == BlobKind.TEXT)</ID>
     <ID>ComplexCondition:ServerUtils.kt:isAnyLocalAddress || isLoopbackAddress || isLinkLocalAddress || isSiteLocalAddress || isMulticastAddress</ID>
     <ID>CyclomaticComplexMethod:BlossomServer.kt:BlossomServer$private suspend fun handlePostBlob</ID>
-    <ID>CyclomaticComplexMethod:CustomHttpServer.kt:CustomHttpServer$internal suspend fun headBlob</ID>
-    <ID>CyclomaticComplexMethod:CustomHttpServer.kt:CustomHttpServer$private suspend fun downloadToTempOnce: DownloadedBlob?</ID>
-    <ID>CyclomaticComplexMethod:CustomHttpServer.kt:CustomHttpServer$private suspend fun streamFromServer: Boolean</ID>
     <ID>CyclomaticComplexMethod:FilesScreen.kt:@Composable private fun BlobThumbnail</ID>
     <ID>CyclomaticComplexMethod:FilesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FilesScreen</ID>
     <ID>CyclomaticComplexMethod:ServerUtils.kt:private fun isNonPublicIpv4: Boolean</ID>
-    <ID>LargeClass:CustomHttpServer.kt:CustomHttpServer</ID>
     <ID>LongMethod:BlossomServer.kt:BlossomServer$@OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class) private fun startKtorServer: EmbeddedServer&lt;CIOApplicationEngine, CIOApplicationEngine.Configuration&gt;</ID>
     <ID>LongMethod:BlossomServer.kt:BlossomServer$private suspend fun handlePostBlob</ID>
-    <ID>LongMethod:CustomHttpServer.kt:CustomHttpServer$private suspend fun streamFromServer: Boolean</ID>
     <ID>LongMethod:FilesScreen.kt:@Composable private fun BlobThumbnail</ID>
     <ID>LongMethod:FilesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FilesScreen</ID>
     <ID>LongMethod:FilesScreen.kt:@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable private fun BlobDetailDialog</ID>
     <ID>NestedBlockDepth:BlossomServer.kt:BlossomServer$private suspend fun handlePostBlob</ID>
-    <ID>NestedBlockDepth:CustomHttpServer.kt:CustomHttpServer$internal suspend fun headBlob</ID>
     <ID>NoComments:AndroidFileStore.kt:(previously two full scans per download: pruneIfNeeded + updateSize).</ID>
     <ID>NoComments:AndroidFileStore.kt:Detecting a MIME type happens on every served blob and constructing a Tika</ID>
     <ID>NoComments:AndroidFileStore.kt:Fallback: If move fails, ensure we clean up the temp file</ID>
@@ -185,155 +179,6 @@
     <ID>NoComments:Color.kt:Dark theme — Morganite Obsidian &amp; Rose</ID>
     <ID>NoComments:Color.kt:Light theme — Morganite Blush &amp; Porcelain</ID>
     <ID>NoComments:Color.kt:Semantic status &amp; terminal colors</ID>
-    <ID>NoComments:CustomHttpServer.kt:"Content-Length: 0" for the empty response, so every HEAD carried two</ID>
-    <ID>NoComments:CustomHttpServer.kt:"port already in use" dialog.</ID>
-    <ID>NoComments:CustomHttpServer.kt:10-30s, longer on cold mobile connections), so a short connect timeout fails</ID>
-    <ID>NoComments:CustomHttpServer.kt:A blob downloaded by [CustomHttpServer.downloadToTemp], with the origin's Content-Type header.</ID>
-    <ID>NoComments:CustomHttpServer.kt:A fetch timed out before anything was sent to the local client, so the attempt can be retried.</ID>
-    <ID>NoComments:CustomHttpServer.kt:A timed-out fetch is retried once per server before giving up on it and moving</ID>
-    <ID>NoComments:CustomHttpServer.kt:Already handled below the fold; let the retry wrapper see it.</ID>
-    <ID>NoComments:CustomHttpServer.kt:Always build a fresh engine: a CIO engine that was stopped does not bind</ID>
-    <ID>NoComments:CustomHttpServer.kt:Always configure torClient with proxy if useTor is enabled</ID>
-    <ID>NoComments:CustomHttpServer.kt:Another app (or a leftover socket from a previous run) may already hold</ID>
-    <ID>NoComments:CustomHttpServer.kt:Answer with a body-less content that carries the blob's length. Appending</ID>
-    <ID>NoComments:CustomHttpServer.kt:Attempt retrieval from author server lists</ID>
-    <ID>NoComments:CustomHttpServer.kt:Attempt retrieval from xs hints</ID>
-    <ID>NoComments:CustomHttpServer.kt:BUD-03 kind:10063</ID>
-    <ID>NoComments:CustomHttpServer.kt:BindException there escapes as an unhandled coroutine exception and</ID>
-    <ID>NoComments:CustomHttpServer.kt:Blob hash with an optional extension, as found at the end of a request path.</ID>
-    <ID>NoComments:CustomHttpServer.kt:Blob not found locally → attempt proxy retrieval using BUD-10 hints</ID>
-    <ID>NoComments:CustomHttpServer.kt:Capture the clients we are about to replace so their idle connection</ID>
-    <ID>NoComments:CustomHttpServer.kt:Check if blob exists locally</ID>
-    <ID>NoComments:CustomHttpServer.kt:Close the relay socket once no lookup is still using it, so it does</ID>
-    <ID>NoComments:CustomHttpServer.kt:Connection error, return false to try next server</ID>
-    <ID>NoComments:CustomHttpServer.kt:Content-Length by hand and never responding made Ktor add its own</ID>
-    <ID>NoComments:CustomHttpServer.kt:Downloads [url] into a temp file and returns it together with the SHA-256 of</ID>
-    <ID>NoComments:CustomHttpServer.kt:Ensures Tor is running and bootstrapped before a tor-routed request proceeds.</ID>
-    <ID>NoComments:CustomHttpServer.kt:Exit the route on first success</ID>
-    <ID>NoComments:CustomHttpServer.kt:Fail closed until the built-in Tor reports its SOCKS port. The listener</ID>
-    <ID>NoComments:CustomHttpServer.kt:Finalize. Only cache the blob if its content matches the hash</ID>
-    <ID>NoComments:CustomHttpServer.kt:HEAD counterpart of [serveBlob]: no body, same lookup and proxy behaviour.</ID>
-    <ID>NoComments:CustomHttpServer.kt:Hash while the bytes are already in hand instead of re-reading</ID>
-    <ID>NoComments:CustomHttpServer.kt:Hashes currently being filled in the background, so a player opening several</ID>
-    <ID>NoComments:CustomHttpServer.kt:Hop-by-hop and framing headers from the upstream response must not be relayed to</ID>
-    <ID>NoComments:CustomHttpServer.kt:HttpStatusCode.PartialContent</ID>
-    <ID>NoComments:CustomHttpServer.kt:If the user (the client) disconnected, throw to stop everything</ID>
-    <ID>NoComments:CustomHttpServer.kt:Ktor streaming; the digest is fed in the same pass so the</ID>
-    <ID>NoComments:CustomHttpServer.kt:Later emissions only act on actual transitions of the Tor settings —</ID>
-    <ID>NoComments:CustomHttpServer.kt:MorganiteLog.d has no throwable overload; w carries the stack trace.</ID>
-    <ID>NoComments:CustomHttpServer.kt:Must not crash the app scope: fetchAndSave can throw</ID>
-    <ID>NoComments:CustomHttpServer.kt:Nothing was sent to the local client, so a timeout is worth a retry.</ID>
-    <ID>NoComments:CustomHttpServer.kt:Nothing was sent to the local client; the retry wrapper decides.</ID>
-    <ID>NoComments:CustomHttpServer.kt:Number of author-server lookups currently in flight. downloadFirstEvent only</ID>
-    <ID>NoComments:CustomHttpServer.kt:Onion services rarely serve TLS (Tor itself encrypts and authenticates</ID>
-    <ID>NoComments:CustomHttpServer.kt:Port the local HTTP server listens on. Public so the UI can show it in the</ID>
-    <ID>NoComments:CustomHttpServer.kt:Re-check Tor readiness and re-pick the client on every attempt, like</ID>
-    <ID>NoComments:CustomHttpServer.kt:Re-check Tor readiness and re-pick the client on every attempt: if</ID>
-    <ID>NoComments:CustomHttpServer.kt:Relay the client's Range request to the upstream server so it can serve</ID>
-    <ID>NoComments:CustomHttpServer.kt:Release each distinct replaced client that is not reused as a new one.</ID>
-    <ID>NoComments:CustomHttpServer.kt:RetryableTimeoutException on Tor timeouts.</ID>
-    <ID>NoComments:CustomHttpServer.kt:Runs a fetch, retrying it when it fails with a timeout before anything was</ID>
-    <ID>NoComments:CustomHttpServer.kt:Runs on Dispatchers.IO: OkHttp's execute() and the copy loop inside</ID>
-    <ID>NoComments:CustomHttpServer.kt:Runs on Dispatchers.IO: OkHttp's execute() and the stream copy are blocking,</ID>
-    <ID>NoComments:CustomHttpServer.kt:Runs on Dispatchers.IO: OkHttp's execute() and the stream copy are blocking.</ID>
-    <ID>NoComments:CustomHttpServer.kt:SOCKS CONNECT only completes after Tor has built a circuit and finished the</ID>
-    <ID>NoComments:CustomHttpServer.kt:Server error mid-stream, return false to try next server</ID>
-    <ID>NoComments:CustomHttpServer.kt:Serves a blob by hash. Shared by the cache server (BUD-10) and the Blossom</ID>
-    <ID>NoComments:CustomHttpServer.kt:Settings and SOCKS port the current clients were built for; null before the first build.</ID>
-    <ID>NoComments:CustomHttpServer.kt:Signal SUCCESS to the loop</ID>
-    <ID>NoComments:CustomHttpServer.kt:Stop waiting on an error too: the request then fails fast instead</ID>
-    <ID>NoComments:CustomHttpServer.kt:The body is only a slice, so it cannot be hash-verified or cached. Fill the</ID>
-    <ID>NoComments:CustomHttpServer.kt:The built-in Tor binds a fresh SOCKS port on every start: rebuild the</ID>
-    <ID>NoComments:CustomHttpServer.kt:The client for fetching a blob from a server a client named: `xs` hints,</ID>
-    <ID>NoComments:CustomHttpServer.kt:The relay websocket is routed through Tor when the setting is on, so make</ID>
-    <ID>NoComments:CustomHttpServer.kt:The settings StateFlow emits its current value on collect, so the</ID>
-    <ID>NoComments:CustomHttpServer.kt:The socksPort collector rebuilds the clients asynchronously; make sure</ID>
-    <ID>NoComments:CustomHttpServer.kt:This ensures no leaks for .onion even during bootstrap</ID>
-    <ID>NoComments:CustomHttpServer.kt:Timeouts here happened while connecting/fetching headers, before the</ID>
-    <ID>NoComments:CustomHttpServer.kt:Tor is never stopped automatically; disabling the settings is</ID>
-    <ID>NoComments:CustomHttpServer.kt:Tor is started at app startup when the setting is enabled (so the first</ID>
-    <ID>NoComments:CustomHttpServer.kt:Tor is started eagerly by the settings collector in init (initial</ID>
-    <ID>NoComments:CustomHttpServer.kt:Tor needs far more patience than OkHttp's 10s defaults. For an .onion URL the</ID>
-    <ID>NoComments:CustomHttpServer.kt:Try next server</ID>
-    <ID>NoComments:CustomHttpServer.kt:User pressed "Stop" — explicit action, so Tor is torn down here too.</ID>
-    <ID>NoComments:CustomHttpServer.kt:While the built-in Tor has no SOCKS listener, Tor-routed clients point here</ID>
-    <ID>NoComments:CustomHttpServer.kt:always-on Tor is accepted in exchange for instantly-available fetches —</ID>
-    <ID>NoComments:CustomHttpServer.kt:an explicit user action and the only thing that tears it down.</ID>
-    <ID>NoComments:CustomHttpServer.kt:and parking a Ktor CIO event-loop thread on them stalls every other request</ID>
-    <ID>NoComments:CustomHttpServer.kt:appended (the engine owns chunked framing), a relayed Content-Length conflicts</ID>
-    <ID>NoComments:CustomHttpServer.kt:are handled by the catch inside the respondOutputStream block (the</ID>
-    <ID>NoComments:CustomHttpServer.kt:automatically: it keeps running (and keeps its circuits warm) until the</ID>
-    <ID>NoComments:CustomHttpServer.kt:background — the main source of battery drain while the app is idle.</ID>
-    <ID>NoComments:CustomHttpServer.kt:before Tor even finishes. The call timeout only bounds runaway stalls — a</ID>
-    <ID>NoComments:CustomHttpServer.kt:blob never has to be re-read from flash to verify it.</ID>
-    <ID>NoComments:CustomHttpServer.kt:cache with a separate full download that outlives this call: video players</ID>
-    <ID>NoComments:CustomHttpServer.kt:clients whenever it changes (including back to 0 when Tor stops).</ID>
-    <ID>NoComments:CustomHttpServer.kt:closes the subscription, not the relay socket, and NostrClient's RelayPool</ID>
-    <ID>NoComments:CustomHttpServer.kt:conflicting lengths, which strict clients (Node's fetch) reject.</ID>
-    <ID>NoComments:CustomHttpServer.kt:demand by ensureTorReady() if it is ever found off. It is never stopped</ID>
-    <ID>NoComments:CustomHttpServer.kt:e.g., "/b1674...f553.pdf"</ID>
-    <ID>NoComments:CustomHttpServer.kt:emission of the settings flow) and restarted on demand by ensureTorReady.</ID>
-    <ID>NoComments:CustomHttpServer.kt:every cold Tor start would otherwise re-add the circuit-build/rendezvous</ID>
-    <ID>NoComments:CustomHttpServer.kt:every settings/Tor-status change leaks an OkHttpClient whose idle</ID>
-    <ID>NoComments:CustomHttpServer.kt:evictAll() closes idle sockets (network I/O) and updateClients() may run</ID>
-    <ID>NoComments:CustomHttpServer.kt:fetchWithRetry does for the cache fills.</ID>
-    <ID>NoComments:CustomHttpServer.kt:first iteration here (previousTor == null) is effectively "app</ID>
-    <ID>NoComments:CustomHttpServer.kt:full downloads of the same blob.</ID>
-    <ID>NoComments:CustomHttpServer.kt:healthy download should never reach it.</ID>
-    <ID>NoComments:CustomHttpServer.kt:instead: a privileged port no app can bind, so dials are refused at once</ID>
-    <ID>NoComments:CustomHttpServer.kt:it was requested under; caching a corrupt/forged blob would</ID>
-    <ID>NoComments:CustomHttpServer.kt:its port again when it is restarted, it only reports ApplicationStarted.</ID>
-    <ID>NoComments:CustomHttpServer.kt:java.net SOCKS client OkHttp dials through.</ID>
-    <ID>NoComments:CustomHttpServer.kt:just the requested slice (206) instead of the whole blob.</ID>
-    <ID>NoComments:CustomHttpServer.kt:keeps that socket alive with an auto-reconnect loop. We therefore disconnect</ID>
-    <ID>NoComments:CustomHttpServer.kt:kills the process instead of reaching this method's caller. Probing the</ID>
-    <ID>NoComments:CustomHttpServer.kt:latency that used to cause fetch timeouts.</ID>
-    <ID>NoComments:CustomHttpServer.kt:local client are retried (see RetryableTimeoutException).</ID>
-    <ID>NoComments:CustomHttpServer.kt:newBuilder() shares the connection pool and dispatcher, so this is cheap.</ID>
-    <ID>NoComments:CustomHttpServer.kt:no HttpHeaders constant exists in Ktor 3.4.0</ID>
-    <ID>NoComments:CustomHttpServer.kt:not stay connected (and keep reconnecting) in the background.</ID>
-    <ID>NoComments:CustomHttpServer.kt:of sitting out the whole timeout.</ID>
-    <ID>NoComments:CustomHttpServer.kt:on a background dispatcher to avoid NetworkOnMainThreadException. evictAll()</ID>
-    <ID>NoComments:CustomHttpServer.kt:on the main thread, so do the release</ID>
-    <ID>NoComments:CustomHttpServer.kt:on them stalls every other request the server is handling.</ID>
-    <ID>NoComments:CustomHttpServer.kt:once the last lookup finishes so no WebSocket lingers (and reconnects) in the</ID>
-    <ID>NoComments:CustomHttpServer.kt:onion service has no request that would restart it on demand.</ID>
-    <ID>NoComments:CustomHttpServer.kt:only closes idle connections and shutdown() is graceful, so any in-flight</ID>
-    <ID>NoComments:CustomHttpServer.kt:per-hop headers (RFC 9110 §7.6.1) that only apply to the upstream connection.</ID>
-    <ID>NoComments:CustomHttpServer.kt:pools and dispatcher threads can be released afterwards. Without this,</ID>
-    <ID>NoComments:CustomHttpServer.kt:port up front lets us fail with a readable message instead.</ID>
-    <ID>NoComments:CustomHttpServer.kt:ranged connections while probing (moov discovery + seek) doesn't start duplicate</ID>
-    <ID>NoComments:CustomHttpServer.kt:rather than leaking to the clearnet or to whatever another app listens on.</ID>
-    <ID>NoComments:CustomHttpServer.kt:remote servers over and over. The response has already been</ID>
-    <ID>NoComments:CustomHttpServer.kt:rendezvous handshake with the hidden service (typically 6 hops total, easily</ID>
-    <ID>NoComments:CustomHttpServer.kt:request on an old client is left to finish on its own.</ID>
-    <ID>NoComments:CustomHttpServer.kt:requires the per-start credentials TorSocksAuthenticator hands to the</ID>
-    <ID>NoComments:CustomHttpServer.kt:respondOutputStream are blocking, and parking a Ktor CIO event-loop thread</ID>
-    <ID>NoComments:CustomHttpServer.kt:response body started — retryable. Timeouts once streaming has begun</ID>
-    <ID>NoComments:CustomHttpServer.kt:response is already committed and cannot be retried).</ID>
-    <ID>NoComments:CustomHttpServer.kt:return true — there is no way to retry another server.</ID>
-    <ID>NoComments:CustomHttpServer.kt:routinely close this connection right after the first range arrives.</ID>
-    <ID>NoComments:CustomHttpServer.kt:serve bad data forever and make clients re-download it from</ID>
-    <ID>NoComments:CustomHttpServer.kt:sockets keep the radio warm until OkHttp's ~5 min eviction.</ID>
-    <ID>NoComments:CustomHttpServer.kt:start() is a no-op while Tor is already starting; it retries after an error.</ID>
-    <ID>NoComments:CustomHttpServer.kt:startup": if Tor was left enabled, it is brought up immediately.</ID>
-    <ID>NoComments:CustomHttpServer.kt:stop() tears it down, so a restart from the UI brings it back here: the</ID>
-    <ID>NoComments:CustomHttpServer.kt:streamed to the client at this point, so on mismatch we still</ID>
-    <ID>NoComments:CustomHttpServer.kt:sure Tor is up first.</ID>
-    <ID>NoComments:CustomHttpServer.kt:the caller picks a client built for the current SOCKS port.</ID>
-    <ID>NoComments:CustomHttpServer.kt:the connection), so scheme-less .onion servers must default to http://.</ID>
-    <ID>NoComments:CustomHttpServer.kt:the data instead of two.</ID>
-    <ID>NoComments:CustomHttpServer.kt:the finished file from flash for verification — one pass over</ID>
-    <ID>NoComments:CustomHttpServer.kt:the first try raced Tor's bootstrap, the retry gets a client built</ID>
-    <ID>NoComments:CustomHttpServer.kt:the local client: Ktor throws UnsafeHeaderException when Transfer-Encoding is</ID>
-    <ID>NoComments:CustomHttpServer.kt:the port: the CIO engine binds from an internal coroutine, so a</ID>
-    <ID>NoComments:CustomHttpServer.kt:the server is handling for the duration of the download.</ID>
-    <ID>NoComments:CustomHttpServer.kt:to the next server. Only timeouts that happen before anything was sent to the</ID>
-    <ID>NoComments:CustomHttpServer.kt:toggling an unrelated setting must not resurrect Tor after a stop.</ID>
-    <ID>NoComments:CustomHttpServer.kt:tor-routed request doesn't pay the cold-bootstrap latency) and restarted on</ID>
-    <ID>NoComments:CustomHttpServer.kt:user disables the setting or stops the server. The battery trade-off of</ID>
-    <ID>NoComments:CustomHttpServer.kt:with the Transfer-Encoding Ktor adds for respondOutputStream, and the rest are</ID>
-    <ID>NoComments:CustomHttpServer.kt:with the real SOCKS port instead of the default-port guess.</ID>
     <ID>NoComments:ExampleInstrumentedTest.kt:Context of the app under test.</ID>
     <ID>NoComments:ExampleInstrumentedTest.kt:Instrumented test, which will execute on an Android device.</ID>
     <ID>NoComments:ExampleUnitTest.kt:Example local unit test, which will execute on the development machine (host).</ID>
@@ -425,9 +270,7 @@
     <ID>ReturnCount:BlobPreviews.kt:BlobPreviews$suspend fun thumbnail: ImageBitmap?</ID>
     <ID>ReturnCount:BlossomServer.kt:BlossomServer$private suspend fun handlePostBlob</ID>
     <ID>ReturnCount:BlossomServer.kt:BlossomServer$private suspend fun receiveBlob: ReceivedBlob?</ID>
-    <ID>ReturnCount:CustomHttpServer.kt:CustomHttpServer$internal suspend fun serveBlob</ID>
     <ID>TooManyFunctions:ArtiNative.kt:ArtiNative</ID>
     <ID>TooManyFunctions:BlossomDatabase.kt:UploadDao</ID>
-    <ID>TooManyFunctions:CustomHttpServer.kt:CustomHttpServer</ID>
   </CurrentIssues>
 </SmellBaseline>
