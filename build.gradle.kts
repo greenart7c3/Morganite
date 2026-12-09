@@ -47,7 +47,7 @@ dependencies {
     unusedCodeTool(project(":unused-code"))
 }
 
-val unusedCodeModules = listOf("app", "tools/unused-code", "tools/detekt-rules")
+val unusedCodeModules = listOf("app", "tools/architecture-tests", "tools/unused-code", "tools/detekt-rules")
 val unusedCodeTokenDirs = listOf("tools/arti/src")
 val composeDetektModules = setOf(":app")
 
@@ -87,6 +87,8 @@ tasks.register("detektAll") {
         ":unused-code:detektTest",
         ":detekt-rules:detektMain",
         ":detekt-rules:detektTest",
+        ":architecture-tests:detektMain",
+        ":architecture-tests:detektTest",
     )
     dependsOn(unusedCode)
 }
@@ -102,10 +104,13 @@ tasks.register("detektBaselineAll") {
         ":unused-code:detektBaselineTest",
         ":detekt-rules:detektBaselineMain",
         ":detekt-rules:detektBaselineTest",
+        ":architecture-tests:detektBaselineMain",
+        ":architecture-tests:detektBaselineTest",
     )
 
     val modules = listOf(
         ":app" to "app",
+        ":architecture-tests" to "tools/architecture-tests",
         ":unused-code" to "tools/unused-code",
         ":detekt-rules" to "tools/detekt-rules",
     )
