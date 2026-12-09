@@ -9,6 +9,8 @@
 - Each Blossom endpoint now advertises its methods on `OPTIONS` (`Allow`) and answers unsupported ones with 405, as BUD-01 requires
 - Follow the current Blossom spec: BUD-13 `PUT /<sha256>` uploads and `POST /<sha256>` mirroring (http(s) URLs and `blossom:` URIs), BUD-12 `cursor`/`limit` paging for `/list`, `201 Created` for new blobs, 409/411/502 status codes, origin MIME types for mirrors, and `.bin` URLs for unknown types
 - Stricter for clients: authorization tokens dated in the future are rejected, and mirrors refuse to fetch from the device or the local network
+- Built-in Tor now runs Arti (Tor in Rust) in-process instead of tor-android's C tor, as in Citrine; its SOCKS proxy only accepts Morganite's per-start credentials, so other apps cannot use it
+- Optionally expose the Blossom server over Tor: it gets a stable .onion address (shown in the Tor section) through an onion service running in Arti
 
 ## Morganite 0.0.6
 

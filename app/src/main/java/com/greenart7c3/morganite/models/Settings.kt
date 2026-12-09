@@ -15,7 +15,15 @@ data class Settings(
     val allowedPubkeys: Set<String> = emptySet(),
     /** Public URL of this server, used in returned blob descriptors when set. */
     val publicBaseUrl: String = "",
-)
+    /** Whether the Blossom server is also reachable through a Tor onion service. */
+    val exposeViaTor: Boolean = false,
+) {
+    /** The onion service runs only while the Blossom server it points at is enabled. */
+    val exposesOnion: Boolean get() = exposeViaTor && blossomEnabled
+
+    /** Whether the built-in Tor has to run: for outgoing fetches or for the onion service. */
+    val needsTor: Boolean get() = useTor || exposesOnion
+}
 
 class SettingsManager(context: Context) {
     private val sharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -27,6 +35,7 @@ class SettingsManager(context: Context) {
             blossomEnabled = sharedPreferences.getBoolean("blossomEnabled", true),
             allowedPubkeys = sharedPreferences.getStringSet("allowedPubkeys", emptySet())?.toSet() ?: emptySet(),
             publicBaseUrl = sharedPreferences.getString("publicBaseUrl", "") ?: "",
+            exposeViaTor = sharedPreferences.getBoolean("exposeViaTor", false),
         )
     )
     val settings = _settings.asStateFlow()
@@ -61,5 +70,10 @@ class SettingsManager(context: Context) {
     fun updatePublicBaseUrl(url: String) {
         sharedPreferences.edit().putString("publicBaseUrl", url).apply()
         _settings.value = _settings.value.copy(publicBaseUrl = url)
+    }
+
+    fun updateExposeViaTor(expose: Boolean) {
+        sharedPreferences.edit().putBoolean("exposeViaTor", expose).apply()
+        _settings.value = _settings.value.copy(exposeViaTor = expose)
     }
 }

@@ -27,6 +27,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.greenart7c3.morganite.blossom.BLOSSOM_SERVER_PORT
 import com.greenart7c3.morganite.blossom.normalizePubkeyHex
 import com.greenart7c3.morganite.models.Settings
+import com.greenart7c3.morganite.tor.TorManager
 import com.greenart7c3.morganite.ui.theme.MorganiteTheme
 import kotlinx.coroutines.launch
 import java.text.DecimalFormat
@@ -103,10 +106,7 @@ class MainActivity : ComponentActivity() {
                                         isRunning = blossomRunning,
                                     )
                                     Spacer(modifier = Modifier.height(16.dp))
-                                    TorSection(
-                                        useTor = settings.useTor,
-                                        useTorForAllUrls = settings.useTorForAllUrls,
-                                    )
+                                    TorSection(settings = settings)
                                     Spacer(modifier = Modifier.height(16.dp))
                                     HorizontalDivider()
                                     Spacer(modifier = Modifier.height(16.dp))
@@ -353,7 +353,9 @@ private fun BlossomSection(
 }
 
 @Composable
-private fun TorSection(useTor: Boolean, useTorForAllUrls: Boolean) {
+private fun TorSection(settings: Settings) {
+    val useTor = settings.useTor
+    val useTorForAllUrls = settings.useTorForAllUrls
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -377,5 +379,46 @@ private fun TorSection(useTor: Boolean, useTorForAllUrls: Boolean) {
             checked = useTorForAllUrls,
             onCheckedChange = { Morganite.instance.settingsManager.updateUseTorForAllUrls(it) },
         )
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = stringResource(R.string.expose_blossom_via_tor),
+            modifier = Modifier.weight(1f),
+        )
+        Switch(
+            enabled = settings.blossomEnabled,
+            checked = settings.exposeViaTor,
+            onCheckedChange = { Morganite.instance.settingsManager.updateExposeViaTor(it) },
+        )
+    }
+
+    if (settings.exposesOnion) {
+        OnionAddress()
+    }
+}
+
+/** The Blossom server's .onion address, or what the built-in Tor is doing until it has one. */
+@Composable
+private fun OnionAddress() {
+    val torState by TorManager.state.collectAsStateWithLifecycle()
+    when (val state = torState) {
+        is TorManager.State.Running -> SelectionContainer {
+            Text(
+                text = stringResource(R.string.onion_address, "http://${state.onionHostname}"),
+                fontSize = 12.sp,
+            )
+        }
+        is TorManager.State.Error -> Text(
+            text = stringResource(R.string.tor_error, state.message),
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.error,
+        )
+        TorManager.State.Starting -> Text(stringResource(R.string.tor_starting), fontSize = 12.sp)
+        TorManager.State.Off -> Text(stringResource(R.string.tor_off), fontSize = 12.sp)
     }
 }

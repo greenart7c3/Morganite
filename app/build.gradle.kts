@@ -74,6 +74,11 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
         }
+        jniLibs {
+            // Already stripped by tools/arti/build.sh; ship it byte-identical to the
+            // committed file so it can be checked against a rebuild of tools/arti.
+            keepDebugSymbols += "**/libmorganite_arti.so"
+        }
     }
     splits {
         abi {
@@ -109,7 +114,6 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.tika.core)
     implementation(libs.quartz)
-    implementation(libs.tor.android)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)

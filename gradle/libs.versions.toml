@@ -13,7 +13,6 @@ ktlint = "14.0.1"
 okhttp = "5.3.2"
 tikaCore = "3.2.3"
 quartz = "1.05.1"
-torAndroid = "0.4.8.22"
 room = "2.8.4"
 ksp = "2.3.9"
 work = "2.10.5"
@@ -41,7 +40,6 @@ ktor-server-cors = { module = "io.ktor:ktor-server-cors", version.ref = "ktor" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 tika-core = { module = "org.apache.tika:tika-core", version.ref = "tikaCore" }
 quartz = { module = "com.vitorpamplona.quartz:quartz-android", version.ref = "quartz" }
-tor-android = { module = "info.guardianproject:tor-android", version.ref = "torAndroid" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
