@@ -1,14 +1,10 @@
 package com.greenart7c3.morganite
 
-import android.content.BroadcastReceiver
-import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import androidx.core.content.ContextCompat
 import com.greenart7c3.morganite.logs.MorganiteLog
 import com.greenart7c3.morganite.MainActivity
 import com.greenart7c3.morganite.models.SettingsManager
 import com.greenart7c3.morganite.service.FileStore
+import com.greenart7c3.morganite.tor.TorManager
 import com.vitorpamplona.quartz.nip01Core.relay.client.NostrClient
 import com.vitorpamplona.quartz.nip01Core.relay.client.accessories.downloadFirstEvent
 import com.vitorpamplona.quartz.nip01Core.relay.filters.Filter
@@ -55,7 +51,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.torproject.jni.TorService
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -94,6 +89,11 @@ private const val TOR_CONNECT_TIMEOUT_MS = 60_000L
 private const val TOR_READ_TIMEOUT_MS = 60_000L
 private const val TOR_CALL_TIMEOUT_MS = 5 * 60_000L
 
+// While the built-in Tor has no SOCKS listener, Tor-routed clients point here
+// instead: a privileged port no app can bind, so dials are refused at once
+// rather than leaking to the clearnet or to whatever another app listens on.
+private const val FAIL_CLOSED_SOCKS_PORT = 1
+
 // A timed-out fetch is retried once per server before giving up on it and moving
 // to the next server. Only timeouts that happen before anything was sent to the
 // local client are retried (see RetryableTimeoutException).
@@ -112,11 +112,9 @@ class CustomHttpServer(
 ) {
     val isRunning = MutableStateFlow(value = false)
     val portInUse = MutableStateFlow(value = false)
-    val torStatus = MutableStateFlow(TorService.STATUS_OFF)
-
     lateinit var server: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>
-    private var rootClient = OkHttpClient.Builder().build()
-    private var torClient = OkHttpClient.Builder().build()
+    @Volatile private var rootClient = OkHttpClient.Builder().build()
+    @Volatile private var torClient = OkHttpClient.Builder().build()
     val socketBuilder = BasicOkHttpWebSocket.Builder { _ -> if (settingsManager.settings.value.useTor) torClient else rootClient }
     val nostrClient = NostrClient(socketBuilder)
 
@@ -144,67 +142,52 @@ class CustomHttpServer(
     private val torStartMutex = Mutex()
     private val torBootstrapTimeoutMs = 60 * 1000L
 
-    private val torStatusReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            MorganiteLog.d(Morganite.TAG, "Received Broadcast: ${intent?.action}")
-            when (intent?.action) {
-                TorService.ACTION_STATUS -> {
-                    val status = intent.getStringExtra(TorService.EXTRA_STATUS) ?: TorService.STATUS_OFF
-                    MorganiteLog.d(Morganite.TAG, "Tor connection status: $status")
-                    // Rebuild the clients (they pick up TorService.socksPort) before
-                    // the status flow flips: a waiter resumed by torStatus would
-                    // otherwise grab a client still pointing at the default-port guess.
-                    updateClients()
-                    torStatus.value = status
-                }
-                TorService.ACTION_ERROR -> {
-                    val error = intent.getStringExtra(Intent.EXTRA_TEXT)
-                    MorganiteLog.e(Morganite.TAG, "Tor connection error: $error")
-                }
-            }
-        }
-    }
+    // Settings and SOCKS port the current clients were built for; null before the first build.
+    private var clientsBuiltFor: Pair<Pair<Boolean, Boolean>, Int>? = null
 
     init {
         updateClients()
-        val filter = IntentFilter().apply {
-            addAction(TorService.ACTION_STATUS)
-            addAction(TorService.ACTION_ERROR)
+
+        // The built-in Tor binds a fresh SOCKS port on every start: rebuild the
+        // clients whenever it changes (including back to 0 when Tor stops).
+        Morganite.instance.scope.launch {
+            TorManager.socksPort.collect { updateClients() }
         }
-        ContextCompat.registerReceiver(
-            Morganite.instance,
-            torStatusReceiver,
-            filter,
-            ContextCompat.RECEIVER_EXPORTED,
-        )
 
         Morganite.instance.scope.launch {
             // The settings StateFlow emits its current value on collect, so the
-            // first iteration here (previousUseTor == null) is effectively "app
+            // first iteration here (previousTor == null) is effectively "app
             // startup": if Tor was left enabled, it is brought up immediately.
-            // Later emissions only act on actual transitions of useTor — toggling
-            // an unrelated setting must not resurrect Tor after an idle stop.
-            var previousUseTor: Boolean? = null
+            // Later emissions only act on actual transitions of the Tor settings —
+            // toggling an unrelated setting must not resurrect Tor after a stop.
+            var previousTor: Pair<Boolean, Boolean>? = null
             settingsManager.settings.collect {
-                if (it.useTor && previousUseTor != it.useTor && torStatus.value == TorService.STATUS_OFF) {
-                    MorganiteLog.d(Morganite.TAG, "Tor enabled, starting service")
-                    startTor()
+                val tor = it.needsTor to it.exposesOnion
+                if (tor != previousTor) {
+                    if (it.needsTor) {
+                        MorganiteLog.d(Morganite.TAG, "Tor needed (onion service: ${it.exposesOnion}), starting built-in Tor")
+                        TorManager.start(it.exposesOnion)
+                    } else if (TorManager.state.value != TorManager.State.Off) {
+                        // Tor is never stopped automatically; disabling the settings is
+                        // an explicit user action and the only thing that tears it down.
+                        MorganiteLog.d(Morganite.TAG, "Tor disabled in settings, stopping built-in Tor")
+                        TorManager.stop()
+                    }
                 }
-                previousUseTor = it.useTor
-                // Tor is never stopped automatically; disabling the setting is an
-                // explicit user action and the only thing that tears it down.
-                if (!it.useTor && (torStatus.value != TorService.STATUS_OFF)) {
-                    MorganiteLog.d(Morganite.TAG, "Tor disabled in settings, stopping service...")
-                    stopTor()
-                }
+                previousTor = tor
                 updateClients()
             }
         }
     }
 
+    @Synchronized
     private fun updateClients() {
         val settings = settingsManager.settings.value
-        MorganiteLog.d(Morganite.TAG, "Updating clients. useTor: ${settings.useTor}, status: ${torStatus.value}")
+        val socksPort = TorManager.socksPort.value
+        val config = (settings.useTor to settings.useTorForAllUrls) to socksPort
+        if (config == clientsBuiltFor) return
+        clientsBuiltFor = config
+        MorganiteLog.d(Morganite.TAG, "Updating clients. useTor: ${settings.useTor}, socksPort: $socksPort")
 
         // Capture the clients we are about to replace so their idle connection
         // pools and dispatcher threads can be released afterwards. Without this,
@@ -213,8 +196,10 @@ class CustomHttpServer(
         val oldRootClient = rootClient
         val oldTorClient = torClient
 
-        // Use default port 9050 if not yet reported by TorService
-        val port = if (TorService.socksPort > 0) TorService.socksPort else 9050
+        // Fail closed until the built-in Tor reports its SOCKS port. The listener
+        // requires the per-start credentials TorSocksAuthenticator hands to the
+        // java.net SOCKS client OkHttp dials through.
+        val port = if (socksPort > 0) socksPort else FAIL_CLOSED_SOCKS_PORT
         val torProxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", port))
 
         if (settings.useTor) {
@@ -239,8 +224,8 @@ class CustomHttpServer(
         }
 
         // Release each distinct replaced client that is not reused as a new one.
-        // evictAll() closes idle sockets (network I/O) and updateClients() runs on
-        // the main thread from the Tor status broadcast receiver, so do the release
+        // evictAll() closes idle sockets (network I/O) and updateClients() may run
+        // on the main thread, so do the release
         // on a background dispatcher to avoid NetworkOnMainThreadException. evictAll()
         // only closes idle connections and shutdown() is graceful, so any in-flight
         // request on an old client is left to finish on its own.
@@ -274,6 +259,10 @@ class CustomHttpServer(
         MorganiteLog.d(Morganite.TAG, "Starting CustomHttpServer")
         // Tor is started eagerly by the settings collector in init (initial
         // emission of the settings flow) and restarted on demand by ensureTorReady.
+        // stop() tears it down, so a restart from the UI brings it back here: the
+        // onion service has no request that would restart it on demand.
+        val settings = settingsManager.settings.value
+        if (settings.needsTor) TorManager.start(settings.exposesOnion)
         updateClients()
         // Always build a fresh engine: a CIO engine that was stopped does not bind
         // its port again when it is restarted, it only reports ApplicationStarted.
@@ -287,42 +276,34 @@ class CustomHttpServer(
         cancelPortInUseNotification(CACHE_PORT_IN_USE_NOTIFICATION_ID)
     }
 
-    private fun startTor() {
-        MorganiteLog.d(Morganite.TAG, "Starting Tor Service via Intent")
-        val intent = Intent(Morganite.instance, TorService::class.java)
-        intent.action = TorService.ACTION_START
-        Morganite.instance.startService(intent)
-    }
-
-    private fun stopTor() {
-        MorganiteLog.d(Morganite.TAG, "Stopping Tor Service via Intent")
-        val intent = Intent(Morganite.instance, TorService::class.java)
-        intent.action = TorService.ACTION_STOP
-        Morganite.instance.startService(intent)
-    }
-
     /**
      * Ensures Tor is running and bootstrapped before a tor-routed request proceeds.
-     * Starts the service if it is off and suspends until it reports STATUS_ON (or the
+     * Starts the built-in Tor if it is off and suspends until it is Running (or the
      * bootstrap timeout elapses, in which case the request goes ahead and is allowed
      * to fail). Safe to call concurrently — the mutex makes only the first caller
      * start Tor while the rest wait for the same bootstrap.
      */
     private suspend fun ensureTorReady() {
-        if (torStatus.value == TorService.STATUS_ON) return
-        torStartMutex.withLock {
-            if (torStatus.value == TorService.STATUS_ON) return
-            if (torStatus.value != TorService.STATUS_STARTING) {
-                startTor()
-            }
-            val ready = withTimeoutOrNull(torBootstrapTimeoutMs) {
-                torStatus.first { it == TorService.STATUS_ON }
-                true
-            }
-            if (ready == null) {
-                MorganiteLog.w(Morganite.TAG, "Tor did not become ready within ${torBootstrapTimeoutMs}ms")
+        if (TorManager.state.value !is TorManager.State.Running) {
+            torStartMutex.withLock {
+                if (TorManager.state.value is TorManager.State.Running) return@withLock
+                // start() is a no-op while Tor is already starting; it retries after an error.
+                TorManager.start(settingsManager.settings.value.exposesOnion)
+                // Stop waiting on an error too: the request then fails fast instead
+                // of sitting out the whole timeout.
+                val outcome = withTimeoutOrNull(torBootstrapTimeoutMs) {
+                    TorManager.state.first { it is TorManager.State.Running || it is TorManager.State.Error }
+                }
+                if (outcome is TorManager.State.Error) {
+                    MorganiteLog.w(Morganite.TAG, "Built-in Tor failed to start: ${outcome.message}")
+                } else if (outcome == null) {
+                    MorganiteLog.w(Morganite.TAG, "Tor did not become ready within ${torBootstrapTimeoutMs}ms")
+                }
             }
         }
+        // The socksPort collector rebuilds the clients asynchronously; make sure
+        // the caller picks a client built for the current SOCKS port.
+        updateClients()
     }
 
     suspend fun stop() {
@@ -330,8 +311,8 @@ class CustomHttpServer(
         server.stopSuspend()
         nostrClient.disconnect()
         // User pressed "Stop" — explicit action, so Tor is torn down here too.
-        if (torStatus.value != TorService.STATUS_OFF) {
-            stopTor()
+        if (TorManager.state.value != TorManager.State.Off) {
+            TorManager.stop()
         }
     }
 
