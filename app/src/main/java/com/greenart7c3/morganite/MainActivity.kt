@@ -70,14 +70,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun MorganiteApp() {
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-        onResult = { _: Boolean -> },
-    )
-
-    LaunchedEffect(Unit) {
-        permissionLauncher.launch("android.permission.POST_NOTIFICATIONS")
-    }
+    RequestNotificationPermissionEffect()
 
     var currentTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var showClearDialog by remember { mutableStateOf(false) }
@@ -94,38 +87,10 @@ private fun MorganiteApp() {
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 0.dp,
-            ) {
-                AppTab.entries.forEach { tab ->
-                    val selected = tab == currentTab
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { currentTab = tab },
-                        icon = {
-                            Icon(
-                                painter = painterResource(if (selected) tab.selectedIconRes else tab.iconRes),
-                                contentDescription = stringResource(tab.labelRes),
-                                modifier = Modifier.size(22.dp),
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = stringResource(tab.labelRes),
-                                maxLines = 1,
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    )
-                }
-            }
+            MorganiteNavigationBar(
+                currentTab = currentTab,
+                onSelectTab = { currentTab = it },
+            )
         },
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
@@ -144,22 +109,93 @@ private fun MorganiteApp() {
         }
     }
 
+    MorganiteAppDialogs(
+        showClearDialog = showClearDialog,
+        portInUse = portInUse,
+        blossomPortInUse = blossomPortInUse,
+        onConfirmClear = serverController::clearCache,
+        onDismissClear = { showClearDialog = false },
+        onDismissCachePortInUse = serverController::dismissCachePortInUse,
+        onDismissBlossomPortInUse = serverController::dismissBlossomPortInUse,
+    )
+}
+
+@Composable
+private fun RequestNotificationPermissionEffect() {
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { _: Boolean -> },
+    )
+    LaunchedEffect(Unit) {
+        permissionLauncher.launch("android.permission.POST_NOTIFICATIONS")
+    }
+}
+
+@Composable
+private fun MorganiteNavigationBar(
+    currentTab: AppTab,
+    onSelectTab: (AppTab) -> Unit,
+) {
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+    ) {
+        AppTab.entries.forEach { tab ->
+            val selected = tab == currentTab
+            NavigationBarItem(
+                selected = selected,
+                onClick = { onSelectTab(tab) },
+                icon = {
+                    Icon(
+                        painter = painterResource(if (selected) tab.selectedIconRes else tab.iconRes),
+                        contentDescription = stringResource(tab.labelRes),
+                        modifier = Modifier.size(22.dp),
+                    )
+                },
+                label = {
+                    Text(
+                        text = stringResource(tab.labelRes),
+                        maxLines = 1,
+                    )
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MorganiteAppDialogs(
+    showClearDialog: Boolean,
+    portInUse: Boolean,
+    blossomPortInUse: Boolean,
+    onConfirmClear: () -> Unit,
+    onDismissClear: () -> Unit,
+    onDismissCachePortInUse: () -> Unit,
+    onDismissBlossomPortInUse: () -> Unit,
+) {
     if (showClearDialog) {
         ClearStorageDialog(
-            onConfirm = { serverController.clearCache() },
-            onDismiss = { showClearDialog = false },
+            onConfirm = onConfirmClear,
+            onDismiss = onDismissClear,
         )
     }
     if (portInUse) {
         PortInUseDialog(
             port = SERVER_PORT,
-            onDismiss = { serverController.dismissCachePortInUse() },
+            onDismiss = onDismissCachePortInUse,
         )
     }
     if (blossomPortInUse) {
         PortInUseDialog(
             port = BLOSSOM_SERVER_PORT,
-            onDismiss = { serverController.dismissBlossomPortInUse() },
+            onDismiss = onDismissBlossomPortInUse,
         )
     }
 }

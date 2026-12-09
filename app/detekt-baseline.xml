@@ -10,8 +10,6 @@
     <ID>CyclomaticComplexMethod:CustomHttpServer.kt:CustomHttpServer$private suspend fun streamFromServer: Boolean</ID>
     <ID>CyclomaticComplexMethod:FilesScreen.kt:@Composable private fun BlobThumbnail</ID>
     <ID>CyclomaticComplexMethod:FilesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FilesScreen</ID>
-    <ID>CyclomaticComplexMethod:HomeScreen.kt:@Composable private fun ServicesHeroCard</ID>
-    <ID>CyclomaticComplexMethod:LogsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun LogsScreen</ID>
     <ID>CyclomaticComplexMethod:ServerUtils.kt:private fun isNonPublicIpv4: Boolean</ID>
     <ID>LargeClass:CustomHttpServer.kt:CustomHttpServer</ID>
     <ID>LongMethod:BlossomServer.kt:BlossomServer$@OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class) private fun startKtorServer: EmbeddedServer&lt;CIOApplicationEngine, CIOApplicationEngine.Configuration&gt;</ID>
@@ -20,13 +18,6 @@
     <ID>LongMethod:FilesScreen.kt:@Composable private fun BlobThumbnail</ID>
     <ID>LongMethod:FilesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FilesScreen</ID>
     <ID>LongMethod:FilesScreen.kt:@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable private fun BlobDetailDialog</ID>
-    <ID>LongMethod:HomeScreen.kt:@Composable private fun ServicesHeroCard</ID>
-    <ID>LongMethod:HomeScreen.kt:@Composable private fun StorageCard</ID>
-    <ID>LongMethod:LogsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun LogsScreen</ID>
-    <ID>LongMethod:MainActivity.kt:@Composable private fun MorganiteApp</ID>
-    <ID>LongMethod:SettingsScreen.kt:@Composable private fun OnionBanner</ID>
-    <ID>LongMethod:SettingsScreen.kt:@Composable private fun TorSettingsCard</ID>
-    <ID>LongMethod:SettingsScreen.kt:@OptIn(ExperimentalLayoutApi::class) @Composable private fun BlossomSettingsCard</ID>
     <ID>NestedBlockDepth:BlossomServer.kt:BlossomServer$private suspend fun handlePostBlob</ID>
     <ID>NestedBlockDepth:CustomHttpServer.kt:CustomHttpServer$internal suspend fun headBlob</ID>
     <ID>NoComments:AndroidFileStore.kt:(previously two full scans per download: pruneIfNeeded + updateSize).</ID>
@@ -353,7 +344,6 @@
     <ID>NoComments:FilesScreen.kt:A short label for a MIME type, such as "PNG" or "MP4".</ID>
     <ID>NoComments:FilesScreen.kt:Details Card</ID>
     <ID>NoComments:FilesScreen.kt:Quick Actions Row</ID>
-    <ID>NoComments:FilesScreen.kt:Resolve MIME types for blobs without a recorded type when filtering or searching.</ID>
     <ID>NoComments:FilesScreen.kt:Show the first frame instead of a black box until play is pressed.</ID>
     <ID>NoComments:PrivateAddressGuardTest.kt:...the guarded one refuses.</ID>
     <ID>NoComments:PrivateAddressGuardTest.kt:Answers every request with "ok", or with a redirect to [target] when set.</ID>

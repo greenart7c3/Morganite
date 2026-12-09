@@ -30,7 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,10 +42,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.greenart7c3.morganite.R
 import com.greenart7c3.morganite.SERVER_PORT
 import com.greenart7c3.morganite.blossom.BLOSSOM_SERVER_PORT
-import com.greenart7c3.morganite.localIpv4Address
 import com.greenart7c3.morganite.models.Settings
 import com.greenart7c3.morganite.tor.TorManager
 import com.greenart7c3.morganite.ui.LocalServerController
@@ -62,19 +61,29 @@ fun HomeScreen(
     onBrowseFiles: () -> Unit,
     onClearStorage: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: HomeViewModel = viewModel(
+        factory = HomeViewModel.factory(LocalServerController.current, LocalSettingsStore.current),
+    ),
 ) {
-    val serverController = LocalServerController.current
-    val settingsStore = LocalSettingsStore.current
-    val cacheRunning by serverController.cacheRunning.collectAsStateWithLifecycle()
-    val blossomRunning by serverController.blossomRunning.collectAsStateWithLifecycle()
-    val settings by settingsStore.settings.collectAsStateWithLifecycle()
-    val cacheSize by serverController.cacheSize.collectAsStateWithLifecycle()
-    val uploadsSize by serverController.uploadsSize.collectAsStateWithLifecycle()
-    val torState by serverController.torState.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
 
-    val anyRunning = cacheRunning || blossomRunning
-    val lanAddress = remember(blossomRunning, cacheRunning) { localIpv4Address() }
+    HomeContent(
+        state = state,
+        onToggleServices = viewModel::toggleServices,
+        onBrowseFiles = onBrowseFiles,
+        onClearStorage = onClearStorage,
+        modifier = modifier,
+    )
+}
 
+@Composable
+private fun HomeContent(
+    state: HomeUiState,
+    onToggleServices: () -> Unit,
+    onBrowseFiles: () -> Unit,
+    onClearStorage: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -82,33 +91,23 @@ fun HomeScreen(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        HomeHeader(isRunning = anyRunning)
+        HomeHeader(isRunning = state.anyRunning)
 
         ServicesHeroCard(
-            anyRunning = anyRunning,
-            cacheRunning = cacheRunning,
-            blossomRunning = blossomRunning,
-            blossomEnabled = settings.blossomEnabled,
-            torState = torState,
-            onToggleServices = {
-                if (anyRunning) {
-                    serverController.stopServers()
-                } else {
-                    serverController.startServers()
-                }
-            },
+            state = state,
+            onToggleServices = onToggleServices,
         )
 
         QuickAccessCard(
-            settings = settings,
-            blossomRunning = blossomRunning,
-            lanAddress = lanAddress,
-            torState = torState,
+            settings = state.settings,
+            blossomRunning = state.blossomRunning,
+            lanAddress = state.lanAddress,
+            torState = state.torState,
         )
 
         StorageCard(
-            uploadsSize = uploadsSize,
-            cacheSize = cacheSize,
+            uploadsSize = state.uploadsSize,
+            cacheSize = state.cacheSize,
             onBrowseFiles = onBrowseFiles,
             onClearStorage = onClearStorage,
         )
@@ -156,104 +155,123 @@ private fun HomeHeader(isRunning: Boolean) {
 
 @Composable
 private fun ServicesHeroCard(
-    anyRunning: Boolean,
-    cacheRunning: Boolean,
-    blossomRunning: Boolean,
-    blossomEnabled: Boolean,
-    torState: TorManager.State,
+    state: HomeUiState,
     onToggleServices: () -> Unit,
 ) {
-    val extended = LocalMorganiteColors.current
-    val heroBg = if (anyRunning) {
+    val heroBg = if (state.anyRunning) {
         MaterialTheme.colorScheme.surfaceContainer
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
 
     SectionCard(containerColor = heroBg) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(
-                    text = stringResource(if (anyRunning) R.string.services_active else R.string.services_stopped),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(
-                        if (anyRunning) R.string.services_running_subtitle else R.string.services_stopped_subtitle,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-
-            Button(
-                onClick = onToggleServices,
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-            ) {
-                Icon(
-                    painter = painterResource(if (anyRunning) R.drawable.ic_stop else R.drawable.ic_play),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(if (anyRunning) R.string.stop else R.string.start),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-
+        ServicesHeroHeader(
+            anyRunning = state.anyRunning,
+            onToggleServices = onToggleServices,
+        )
         Spacer(modifier = Modifier.height(14.dp))
+        ServicesStatusList(
+            cacheRunning = state.cacheRunning,
+            blossomRunning = state.blossomRunning,
+            blossomEnabled = state.settings.blossomEnabled,
+            torState = state.torState,
+        )
+    }
+}
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ServiceStatusRow(
-                name = stringResource(R.string.local_cache),
-                detail = ":$SERVER_PORT",
-                statusLabel = stringResource(if (cacheRunning) R.string.status_active else R.string.status_stopped),
-                statusColor = if (cacheRunning) extended.statusActive else MaterialTheme.colorScheme.onSurfaceVariant,
+@Composable
+private fun ServicesHeroHeader(
+    anyRunning: Boolean,
+    onToggleServices: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = stringResource(if (anyRunning) R.string.services_active else R.string.services_stopped),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
-
-            val blossomStatusLabel = when {
-                !blossomEnabled -> stringResource(R.string.status_disabled)
-                blossomRunning -> stringResource(R.string.status_active)
-                else -> stringResource(R.string.status_stopped)
-            }
-            ServiceStatusRow(
-                name = stringResource(R.string.blossom_server),
-                detail = ":$BLOSSOM_SERVER_PORT",
-                statusLabel = blossomStatusLabel,
-                statusColor = if (blossomEnabled && blossomRunning) {
-                    extended.statusActive
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
-
-            val (torLabel, torColor) = when (torState) {
-                is TorManager.State.Running -> stringResource(R.string.status_connected) to extended.statusTor
-                TorManager.State.Starting -> stringResource(R.string.status_starting) to extended.statusWarning
-                is TorManager.State.Error -> stringResource(R.string.status_error) to MaterialTheme.colorScheme.error
-                TorManager.State.Off -> stringResource(R.string.status_off) to MaterialTheme.colorScheme.onSurfaceVariant
-            }
-            ServiceStatusRow(
-                name = stringResource(R.string.built_in_tor),
-                detail = "Arti",
-                statusLabel = torLabel,
-                statusColor = torColor,
+            Text(
+                text = stringResource(
+                    if (anyRunning) R.string.services_running_subtitle else R.string.services_stopped_subtitle,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
+
+        Button(
+            onClick = onToggleServices,
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+        ) {
+            Icon(
+                painter = painterResource(if (anyRunning) R.drawable.ic_stop else R.drawable.ic_play),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = stringResource(if (anyRunning) R.string.stop else R.string.start),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ServicesStatusList(
+    cacheRunning: Boolean,
+    blossomRunning: Boolean,
+    blossomEnabled: Boolean,
+    torState: TorManager.State,
+) {
+    val extended = LocalMorganiteColors.current
+    val blossomStatusLabel = when {
+        !blossomEnabled -> stringResource(R.string.status_disabled)
+        blossomRunning -> stringResource(R.string.status_active)
+        else -> stringResource(R.string.status_stopped)
+    }
+    val (torLabel, torColor) = when (torState) {
+        is TorManager.State.Running -> stringResource(R.string.status_connected) to extended.statusTor
+        TorManager.State.Starting -> stringResource(R.string.status_starting) to extended.statusWarning
+        is TorManager.State.Error -> stringResource(R.string.status_error) to MaterialTheme.colorScheme.error
+        TorManager.State.Off -> stringResource(R.string.status_off) to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ServiceStatusRow(
+            name = stringResource(R.string.local_cache),
+            detail = ":$SERVER_PORT",
+            statusLabel = stringResource(if (cacheRunning) R.string.status_active else R.string.status_stopped),
+            statusColor = if (cacheRunning) extended.statusActive else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ServiceStatusRow(
+            name = stringResource(R.string.blossom_server),
+            detail = ":$BLOSSOM_SERVER_PORT",
+            statusLabel = blossomStatusLabel,
+            statusColor = if (blossomEnabled && blossomRunning) {
+                extended.statusActive
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        )
+        ServiceStatusRow(
+            name = stringResource(R.string.built_in_tor),
+            detail = "Arti",
+            statusLabel = torLabel,
+            statusColor = torColor,
+        )
     }
 }
 
@@ -320,7 +338,6 @@ private fun QuickAccessCard(
     lanAddress: String?,
     torState: TorManager.State,
 ) {
-    val extended = LocalMorganiteColors.current
     SectionCard {
         Text(
             text = stringResource(R.string.quick_access),
@@ -331,9 +348,10 @@ private fun QuickAccessCard(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (settings.blossomEnabled) {
-                val blossomUrl = when {
-                    blossomRunning && lanAddress != null -> "http://$lanAddress:$BLOSSOM_SERVER_PORT"
-                    else -> "http://localhost:$BLOSSOM_SERVER_PORT"
+                val blossomUrl = if (blossomRunning && lanAddress != null) {
+                    "http://$lanAddress:$BLOSSOM_SERVER_PORT"
+                } else {
+                    "http://localhost:$BLOSSOM_SERVER_PORT"
                 }
                 CopyableAddressRow(
                     label = stringResource(R.string.endpoint_lan_blossom),
@@ -350,29 +368,7 @@ private fun QuickAccessCard(
             }
 
             if (settings.exposesOnion) {
-                when (torState) {
-                    is TorManager.State.Running -> if (torState.onionHostname.isNotBlank()) {
-                        CopyableAddressRow(
-                            label = stringResource(R.string.endpoint_tor_onion),
-                            address = "http://${torState.onionHostname}",
-                            leadingIconRes = R.drawable.ic_shield,
-                            leadingIconTint = extended.statusTor,
-                            containerColor = extended.statusTorContainer.copy(alpha = 0.55f),
-                        )
-                    }
-                    TorManager.State.Starting -> OnionStatusNotice(
-                        text = stringResource(R.string.tor_starting),
-                        color = extended.statusWarning,
-                    )
-                    is TorManager.State.Error -> OnionStatusNotice(
-                        text = stringResource(R.string.tor_error, torState.message),
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    TorManager.State.Off -> OnionStatusNotice(
-                        text = stringResource(R.string.tor_off),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                OnionQuickAccessRow(torState = torState)
             }
 
             CopyableAddressRow(
@@ -380,6 +376,34 @@ private fun QuickAccessCard(
                 address = "http://localhost:$SERVER_PORT",
             )
         }
+    }
+}
+
+@Composable
+private fun OnionQuickAccessRow(torState: TorManager.State) {
+    val extended = LocalMorganiteColors.current
+    when (torState) {
+        is TorManager.State.Running -> if (torState.onionHostname.isNotBlank()) {
+            CopyableAddressRow(
+                label = stringResource(R.string.endpoint_tor_onion),
+                address = "http://${torState.onionHostname}",
+                leadingIconRes = R.drawable.ic_shield,
+                leadingIconTint = extended.statusTor,
+                containerColor = extended.statusTorContainer.copy(alpha = 0.55f),
+            )
+        }
+        TorManager.State.Starting -> OnionStatusNotice(
+            text = stringResource(R.string.tor_starting),
+            color = extended.statusWarning,
+        )
+        is TorManager.State.Error -> OnionStatusNotice(
+            text = stringResource(R.string.tor_error, torState.message),
+            color = MaterialTheme.colorScheme.error,
+        )
+        TorManager.State.Off -> OnionStatusNotice(
+            text = stringResource(R.string.tor_off),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -419,7 +443,6 @@ private fun StorageCard(
 ) {
     val context = LocalContext.current
     val extended = LocalMorganiteColors.current
-    val totalSize = uploadsSize + cacheSize
 
     SectionCard {
         Text(
@@ -428,35 +451,15 @@ private fun StorageCard(
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(modifier = Modifier.height(6.dp))
-
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = formatBytes(context, totalSize),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text(
-                text = stringResource(R.string.storage_total_used),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 3.dp),
-            )
-        }
-
+        StorageUsageHeader(totalBytes = uploadsSize + cacheSize)
         Spacer(modifier = Modifier.height(12.dp))
-
         StorageSegmentedBar(
             uploadsSize = uploadsSize,
             cacheSize = cacheSize,
             uploadsColor = extended.uploadsBar,
             cacheColor = extended.cacheBar,
         )
-
         Spacer(modifier = Modifier.height(10.dp))
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -464,61 +467,85 @@ private fun StorageCard(
         ) {
             StorageLegendItem(
                 color = extended.uploadsBar,
-                label = stringResource(
-                    R.string.storage_legend_uploads,
-                    formatBytes(context, uploadsSize),
-                ),
+                label = stringResource(R.string.storage_legend_uploads, formatBytes(context, uploadsSize)),
             )
             StorageLegendItem(
                 color = extended.cacheBar,
-                label = stringResource(
-                    R.string.storage_legend_cache,
-                    formatBytes(context, cacheSize),
-                ),
+                label = stringResource(R.string.storage_legend_cache, formatBytes(context, cacheSize)),
             )
         }
-
         Spacer(modifier = Modifier.height(16.dp))
+        StorageActionRow(
+            onBrowseFiles = onBrowseFiles,
+            onClearStorage = onClearStorage,
+        )
+    }
+}
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+@Composable
+private fun StorageUsageHeader(totalBytes: Long) {
+    val context = LocalContext.current
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = formatBytes(context, totalBytes),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = stringResource(R.string.storage_total_used),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 3.dp),
+        )
+    }
+}
+
+@Composable
+private fun StorageActionRow(
+    onBrowseFiles: () -> Unit,
+    onClearStorage: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        FilledTonalButton(
+            onClick = onBrowseFiles,
+            modifier = Modifier.weight(1f),
+            shape = CircleShape,
         ) {
-            FilledTonalButton(
-                onClick = onBrowseFiles,
-                modifier = Modifier.weight(1f),
-                shape = CircleShape,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_nav_files),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.browse_files),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            OutlinedButton(
-                onClick = onClearStorage,
-                modifier = Modifier.weight(1f),
-                shape = CircleShape,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_cleaning_services),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(R.string.clear_cache),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Icon(
+                painter = painterResource(R.drawable.ic_nav_files),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = stringResource(R.string.browse_files),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        OutlinedButton(
+            onClick = onClearStorage,
+            modifier = Modifier.weight(1f),
+            shape = CircleShape,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_cleaning_services),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = stringResource(R.string.clear_cache),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

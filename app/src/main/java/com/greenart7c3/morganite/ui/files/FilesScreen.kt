@@ -88,8 +88,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.greenart7c3.morganite.R
-import com.greenart7c3.morganite.data.BlobRepository
 import com.greenart7c3.morganite.data.BlobSource
 import com.greenart7c3.morganite.data.BrowsedBlob
 import com.greenart7c3.morganite.ui.LocalBlobRepository
@@ -97,16 +97,11 @@ import com.greenart7c3.morganite.ui.common.CopyIconButton
 import com.greenart7c3.morganite.ui.common.SectionCard
 import com.greenart7c3.morganite.ui.common.copyToClipboard
 import com.greenart7c3.morganite.ui.common.formatShortPubkey
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
-
-private enum class FileTypeFilter { ALL, IMAGES, VIDEO, AUDIO, OTHER }
-
-private enum class FileSortOrder { NEWEST, LARGEST }
 
 private const val THUMBNAIL_PX = 320
 private const val PREVIEW_PX = 1440
@@ -116,6 +111,9 @@ private const val PREVIEW_PX = 1440
 fun FilesScreen(
     onClearCache: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: FilesViewModel = viewModel(
+        factory = FilesViewModel.factory(LocalBlobRepository.current),
+    ),
 ) {
     var tab by rememberSaveable { mutableStateOf(BlobSource.UPLOADS) }
     var selectedHash by rememberSaveable { mutableStateOf<String?>(null) }
@@ -125,14 +123,12 @@ fun FilesScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showSortMenu by remember { mutableStateOf(false) }
 
-    val blobRepository = LocalBlobRepository.current
-    val uploads by remember(blobRepository) { blobRepository.observeUploads() }.collectAsStateWithLifecycle(initialValue = null)
-    val cache by remember(blobRepository) { blobRepository.observeCache() }.collectAsStateWithLifecycle(initialValue = null)
+    val uploads by viewModel.uploads.collectAsStateWithLifecycle()
+    val cache by viewModel.cache.collectAsStateWithLifecycle()
 
     val activeBlobs = if (tab == BlobSource.UPLOADS) uploads else cache
     val resolvedMimes = remember { mutableStateMapOf<String, String>() }
 
-    // Resolve MIME types for blobs without a recorded type when filtering or searching.
     LaunchedEffect(activeBlobs, filter, searchQuery) {
         val list = activeBlobs ?: return@LaunchedEffect
         if (filter == FileTypeFilter.ALL && searchQuery.isBlank()) return@LaunchedEffect
@@ -142,40 +138,21 @@ fun FilesScreen(
             if (cached != null) {
                 resolvedMimes[blob.hash] = cached
             } else {
-                resolvedMimes[blob.hash] = BlobPreviews.mimeType(blob.hash, blob.file, null, blobRepository::detectMimeType)
+                resolvedMimes[blob.hash] = BlobPreviews.mimeType(blob.hash, blob.file, null, viewModel::detectMimeType)
             }
         }
     }
 
     val filteredBlobs = remember(activeBlobs, filter, sortOrder, searchQuery, resolvedMimes.toMap()) {
-        val list = activeBlobs ?: return@remember null
-        val q = searchQuery.trim().lowercase()
-        list.asSequence()
-            .filter { blob ->
-                val mime = blob.recordedType ?: resolvedMimes[blob.hash] ?: BlobPreviews.cachedMimeType(blob.hash)
-                val matchesKind = when (filter) {
-                    FileTypeFilter.ALL -> true
-                    FileTypeFilter.IMAGES -> kindOf(mime) == BlobKind.IMAGE
-                    FileTypeFilter.VIDEO -> kindOf(mime) == BlobKind.VIDEO
-                    FileTypeFilter.AUDIO -> kindOf(mime) == BlobKind.AUDIO
-                    FileTypeFilter.OTHER -> {
-                        val k = kindOf(mime)
-                        k == BlobKind.TEXT || k == BlobKind.OTHER
-                    }
-                }
-                val matchesQuery = q.isEmpty() ||
-                    blob.hash.contains(q, ignoreCase = true) ||
-                    (mime?.contains(q, ignoreCase = true) == true) ||
-                    blob.owners.any { it.contains(q, ignoreCase = true) }
-                matchesKind && matchesQuery
-            }
-            .let { seq ->
-                when (sortOrder) {
-                    FileSortOrder.NEWEST -> seq.sortedByDescending { it.timestamp }
-                    FileSortOrder.LARGEST -> seq.sortedByDescending { it.size }
-                }
-            }
-            .toList()
+        activeBlobs?.let { list ->
+            FilesViewModel.filterAndSort(
+                blobs = list,
+                filter = filter,
+                sortOrder = sortOrder,
+                searchQuery = searchQuery,
+                mimeFor = { blob -> blob.recordedType ?: resolvedMimes[blob.hash] ?: BlobPreviews.cachedMimeType(blob.hash) },
+            )
+        }
     }
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -357,7 +334,13 @@ fun FilesScreen(
             (uploads.orEmpty() + cache.orEmpty()).firstOrNull { it.hash == hash && it.source == tab }
         }
         if (selected != null) {
-            BlobDetailDialog(blob = selected, onDismiss = { selectedHash = null })
+            BlobDetailDialog(
+                blob = selected,
+                resolveUrl = viewModel::urlFor,
+                observeReportCount = viewModel::observeReportCount,
+                onDelete = viewModel::deleteBlob,
+                onDismiss = { selectedHash = null },
+            )
         }
     }
 }
@@ -597,18 +580,23 @@ private fun TextThumbnail(blob: BrowsedBlob) {
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun BlobDetailDialog(blob: BrowsedBlob, onDismiss: () -> Unit) {
+private fun BlobDetailDialog(
+    blob: BrowsedBlob,
+    resolveUrl: (BrowsedBlob, String?) -> String?,
+    observeReportCount: (String) -> Flow<Int>,
+    onDelete: suspend (BrowsedBlob) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val mimeType = rememberMimeType(blob)
     val kind = kindOf(mimeType)
     var confirmDelete by remember { mutableStateOf(false) }
-    val blobRepository = LocalBlobRepository.current
-    val url = remember(blobRepository, blob, mimeType) {
-        blobRepository.urlFor(blob, mimeType)
+    val url = remember(blob, mimeType) {
+        resolveUrl(blob, mimeType)
     }
-    val reportCount by remember(blobRepository, blob.hash) {
-        blobRepository.observeReportCount(blob.hash)
+    val reportCount by remember(blob.hash) {
+        observeReportCount(blob.hash)
     }.collectAsStateWithLifecycle(initialValue = 0)
 
     Dialog(
@@ -834,7 +822,7 @@ private fun BlobDetailDialog(blob: BrowsedBlob, onDismiss: () -> Unit) {
                     onClick = {
                         confirmDelete = false
                         scope.launch {
-                            withContext(Dispatchers.IO) { deleteBlob(blobRepository, blob) }
+                            onDelete(blob)
                             onDismiss()
                         }
                     },
@@ -960,11 +948,6 @@ private fun VideoPreview(file: File) {
         },
         onRelease = { it.stopPlayback() },
     )
-}
-
-private suspend fun deleteBlob(blobRepository: BlobRepository, blob: BrowsedBlob) {
-    blobRepository.deleteBlob(blob)
-    BlobPreviews.forget(blob.hash)
 }
 
 private fun contentUri(context: Context, file: File): Uri =
