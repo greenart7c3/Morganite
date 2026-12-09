@@ -47,7 +47,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,7 +74,6 @@ import com.greenart7c3.morganite.ui.common.SectionCard
 import com.greenart7c3.morganite.ui.common.copyToClipboard
 import com.greenart7c3.morganite.ui.common.formatShortPubkey
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -83,13 +81,13 @@ import java.util.Date
 @Composable
 internal fun BlobDetailDialog(
     blob: BrowsedBlob,
+    detectMimeType: (File) -> String,
     resolveUrl: (BrowsedBlob, String?) -> String?,
     observeReportCount: (String) -> Flow<Int>,
-    onDelete: suspend (BrowsedBlob) -> Unit,
+    onDelete: (BrowsedBlob) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val scope = rememberCoroutineScope()
-    val mimeType = rememberMimeType(blob)
+    val mimeType = rememberMimeType(blob, detectMimeType)
     var confirmDelete by remember { mutableStateOf(false) }
     val url = remember(blob, mimeType) { resolveUrl(blob, mimeType) }
     val reportCount by remember(blob.hash) { observeReportCount(blob.hash) }.collectAsStateWithLifecycle(initialValue = 0)
@@ -130,10 +128,8 @@ internal fun BlobDetailDialog(
             source = blob.source,
             onConfirm = {
                 confirmDelete = false
-                scope.launch {
-                    onDelete(blob)
-                    onDismiss()
-                }
+                onDismiss()
+                onDelete(blob)
             },
             onDismiss = { confirmDelete = false },
         )

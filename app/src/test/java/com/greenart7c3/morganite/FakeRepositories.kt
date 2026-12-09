@@ -3,10 +3,10 @@ package com.greenart7c3.morganite
 import com.greenart7c3.morganite.data.BlobRepository
 import com.greenart7c3.morganite.data.BlobSource
 import com.greenart7c3.morganite.data.BrowsedBlob
+import com.greenart7c3.morganite.data.LogItem
 import com.greenart7c3.morganite.data.LogRepository
 import com.greenart7c3.morganite.data.ServerController
 import com.greenart7c3.morganite.data.SettingsStore
-import com.greenart7c3.morganite.logs.LogEntry
 import com.greenart7c3.morganite.models.Settings
 import com.greenart7c3.morganite.tor.TorManager
 import kotlinx.coroutines.flow.Flow
@@ -86,11 +86,11 @@ internal class FakeServerController : ServerController {
     }
 }
 
-internal class FakeLogRepository(initial: List<LogEntry> = emptyList()) : LogRepository {
+internal class FakeLogRepository(initial: List<LogItem> = emptyList()) : LogRepository {
     override val entries = MutableStateFlow(initial)
     var clearCalls = 0
 
-    override fun formatEntry(entry: LogEntry): String = "${entry.level}/${entry.tag}: ${entry.message}"
+    override fun formatEntry(entry: LogItem): String = "${entry.level}/${entry.tag}: ${entry.message}"
 
     override suspend fun clear() {
         clearCalls++

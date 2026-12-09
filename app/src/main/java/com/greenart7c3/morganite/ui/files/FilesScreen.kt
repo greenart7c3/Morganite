@@ -103,7 +103,7 @@ private fun FilesContent(
     detectMimeType: (java.io.File) -> String,
     resolveUrl: (BrowsedBlob, String?) -> String?,
     observeReportCount: (String) -> kotlinx.coroutines.flow.Flow<Int>,
-    onDelete: suspend (BrowsedBlob) -> Unit,
+    onDelete: (BrowsedBlob) -> Unit,
     onClearCache: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -143,6 +143,7 @@ private fun FilesContent(
             blobs = filteredBlobs,
             emptyText = emptyStateMessage(tab, filter != FileTypeFilter.ALL || searchQuery.isNotBlank()),
             showClearCache = tab == BlobSource.CACHE && !cache.isNullOrEmpty(),
+            detectMimeType = detectMimeType,
             onClearCache = onClearCache,
             onOpen = { selectedHash = it.hash },
         )
@@ -150,6 +151,7 @@ private fun FilesContent(
             selectedHash = selectedHash,
             tab = tab,
             blobs = uploads.orEmpty() + cache.orEmpty(),
+            detectMimeType = detectMimeType,
             resolveUrl = resolveUrl,
             observeReportCount = observeReportCount,
             onDelete = onDelete,
@@ -182,9 +184,10 @@ private fun SelectedBlobDetail(
     selectedHash: String?,
     tab: BlobSource,
     blobs: List<BrowsedBlob>,
+    detectMimeType: (java.io.File) -> String,
     resolveUrl: (BrowsedBlob, String?) -> String?,
     observeReportCount: (String) -> kotlinx.coroutines.flow.Flow<Int>,
-    onDelete: suspend (BrowsedBlob) -> Unit,
+    onDelete: (BrowsedBlob) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val selected = selectedHash?.let { hash ->
@@ -192,6 +195,7 @@ private fun SelectedBlobDetail(
     } ?: return
     BlobDetailDialog(
         blob = selected,
+        detectMimeType = detectMimeType,
         resolveUrl = resolveUrl,
         observeReportCount = observeReportCount,
         onDelete = onDelete,
@@ -409,6 +413,7 @@ private fun BlobGrid(
     blobs: List<BrowsedBlob>?,
     emptyText: String,
     showClearCache: Boolean,
+    detectMimeType: (java.io.File) -> String,
     onClearCache: () -> Unit,
     onOpen: (BrowsedBlob) -> Unit,
 ) {
@@ -456,15 +461,19 @@ private fun BlobGrid(
             }
         }
         items(blobs, key = { it.hash }) { blob ->
-            BlobCell(blob = blob, onClick = { onOpen(blob) })
+            BlobCell(blob = blob, detectMimeType = detectMimeType, onClick = { onOpen(blob) })
         }
     }
 }
 
 @Composable
-private fun BlobCell(blob: BrowsedBlob, onClick: () -> Unit) {
+private fun BlobCell(
+    blob: BrowsedBlob,
+    detectMimeType: (java.io.File) -> String,
+    onClick: () -> Unit,
+) {
     val context = LocalContext.current
-    val mimeType = rememberMimeType(blob)
+    val mimeType = rememberMimeType(blob, detectMimeType)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -506,11 +515,14 @@ private fun BlobCell(blob: BrowsedBlob, onClick: () -> Unit) {
 }
 
 @Composable
-internal fun rememberMimeType(blob: BrowsedBlob): String? {
-    val blobRepository = LocalBlobRepository.current
+internal fun rememberMimeType(
+    blob: BrowsedBlob,
+    detectMimeType: (java.io.File) -> String,
+): String? {
     val mimeType by produceState(blob.recordedType ?: BlobPreviews.cachedMimeType(blob.hash), blob.hash, blob.recordedType) {
+        value = blob.recordedType ?: BlobPreviews.cachedMimeType(blob.hash)
         if (value == null) {
-            value = BlobPreviews.mimeType(blob.hash, blob.file, blob.recordedType, blobRepository::detectMimeType)
+            value = BlobPreviews.mimeType(blob.hash, blob.file, blob.recordedType, detectMimeType)
         }
     }
     return mimeType
@@ -548,6 +560,7 @@ internal fun BlobThumbnail(
     contentScale: ContentScale = ContentScale.Crop,
 ) {
     val bitmap by produceState(BlobPreviews.cachedThumbnail(blob.hash, sizePx), blob.hash, mimeType, sizePx) {
+        value = BlobPreviews.cachedThumbnail(blob.hash, sizePx)
         if (value == null && mimeType != null) {
             value = BlobPreviews.thumbnail(blob.hash, blob.file, mimeType, sizePx)
         }

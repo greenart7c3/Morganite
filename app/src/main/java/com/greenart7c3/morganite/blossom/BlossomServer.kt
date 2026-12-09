@@ -53,10 +53,10 @@ private const val HEADER_CONTENT_TYPE = "X-Content-Type"
 private val HEX_HASH = Regex("^[0-9a-f]{64}$")
 
 class BlossomServer(
-    val uploadStore: UploadStore,
-    val httpServer: CustomHttpServer,
-    val database: BlossomDatabase,
-    val settingsStore: SettingsStore,
+    private val uploadStore: UploadStore,
+    private val httpServer: CustomHttpServer,
+    database: BlossomDatabase,
+    private val settingsStore: SettingsStore,
     private val portInUseNotifier: PortInUseNotifier,
 ) {
     val isRunning = MutableStateFlow(value = false)
@@ -64,8 +64,8 @@ class BlossomServer(
 
     private lateinit var server: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>
 
-    private val dao get() = database.uploadDao()
-    private val storage = BlossomStorage(uploadStore, database, settingsStore)
+    private val dao = database.uploadDao()
+    private val storage = BlossomStorage(uploadStore, dao, settingsStore)
     private val mirrorHandlers = BlossomMirrorHandlers(uploadStore, httpServer, storage)
     private val reportHandler = BlossomReportHandler(uploadStore, database.reportDao())
 

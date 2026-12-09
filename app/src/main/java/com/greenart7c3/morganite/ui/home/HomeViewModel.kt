@@ -11,10 +11,16 @@ import com.greenart7c3.morganite.data.SettingsStore
 import com.greenart7c3.morganite.localIpv4Address
 import com.greenart7c3.morganite.models.Settings
 import com.greenart7c3.morganite.tor.TorManager
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 
 @Immutable
 data class HomeUiState(
@@ -29,11 +35,22 @@ data class HomeUiState(
     val anyRunning: Boolean get() = cacheRunning || blossomRunning
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     private val serverController: ServerController,
     settingsStore: SettingsStore,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     resolveLanAddress: () -> String? = ::localIpv4Address,
 ) : ViewModel() {
+    private val lanAddress = combine(
+        serverController.cacheRunning,
+        serverController.blossomRunning,
+    ) { cacheRunning, blossomRunning ->
+        cacheRunning || blossomRunning
+    }
+        .distinctUntilChanged()
+        .mapLatest { withContext(ioDispatcher) { resolveLanAddress() } }
+
     private val serverStatus = combine(
         serverController.cacheRunning,
         serverController.blossomRunning,
@@ -53,7 +70,8 @@ class HomeViewModel(
         serverStatus,
         storageSizes,
         settingsStore.settings,
-    ) { (cacheRunning, blossomRunning, torState), (cacheSize, uploadsSize), settings ->
+        lanAddress,
+    ) { (cacheRunning, blossomRunning, torState), (cacheSize, uploadsSize), settings, lan ->
         HomeUiState(
             cacheRunning = cacheRunning,
             blossomRunning = blossomRunning,
@@ -61,11 +79,11 @@ class HomeViewModel(
             cacheSize = cacheSize,
             uploadsSize = uploadsSize,
             torState = torState,
-            lanAddress = resolveLanAddress(),
+            lanAddress = lan,
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.Eagerly,
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
         initialValue = HomeUiState(
             cacheRunning = serverController.cacheRunning.value,
             blossomRunning = serverController.blossomRunning.value,
@@ -73,12 +91,11 @@ class HomeViewModel(
             cacheSize = serverController.cacheSize.value,
             uploadsSize = serverController.uploadsSize.value,
             torState = serverController.torState.value,
-            lanAddress = resolveLanAddress(),
         ),
     )
 
     fun toggleServices() {
-        if (state.value.anyRunning) {
+        if (serverController.cacheRunning.value || serverController.blossomRunning.value) {
             serverController.stopServers()
         } else {
             serverController.startServers()
@@ -86,6 +103,8 @@ class HomeViewModel(
     }
 
     companion object {
+        private const val STOP_TIMEOUT_MS = 5_000L
+
         fun factory(
             serverController: ServerController,
             settingsStore: SettingsStore,

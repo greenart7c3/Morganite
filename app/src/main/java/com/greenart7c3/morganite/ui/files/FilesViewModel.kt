@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import java.io.File
 
 enum class FileTypeFilter { ALL, IMAGES, VIDEO, AUDIO, OTHER }
@@ -37,8 +37,8 @@ class FilesViewModel(
 
     fun detectMimeType(file: File): String = blobRepository.detectMimeType(file)
 
-    suspend fun deleteBlob(blob: BrowsedBlob) {
-        withContext(ioDispatcher) {
+    fun deleteBlob(blob: BrowsedBlob) {
+        viewModelScope.launch(ioDispatcher) {
             blobRepository.deleteBlob(blob)
             forgetPreview(blob.hash)
         }

@@ -6,8 +6,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.greenart7c3.morganite.data.LogItem
 import com.greenart7c3.morganite.data.LogRepository
-import com.greenart7c3.morganite.logs.LogEntry
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,8 +21,8 @@ enum class LogLevelFilter { ALL, INFO, WARN, ERROR }
 
 @Immutable
 data class LogsUiState(
-    val entries: List<LogEntry> = emptyList(),
-    val filteredEntries: List<LogEntry> = emptyList(),
+    val entries: List<LogItem> = emptyList(),
+    val filteredEntries: List<LogItem> = emptyList(),
     val filter: LogLevelFilter = LogLevelFilter.ALL,
 )
 
@@ -43,7 +43,7 @@ class LogsViewModel(
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.Eagerly,
+        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
         initialValue = LogsUiState(
             entries = logRepository.entries.value,
             filteredEntries = logRepository.entries.value,
@@ -65,7 +65,9 @@ class LogsViewModel(
     }
 
     companion object {
-        fun filterEntries(entries: List<LogEntry>, filter: LogLevelFilter): List<LogEntry> = when (filter) {
+        private const val STOP_TIMEOUT_MS = 5_000L
+
+        fun filterEntries(entries: List<LogItem>, filter: LogLevelFilter): List<LogItem> = when (filter) {
             LogLevelFilter.ALL -> entries
             LogLevelFilter.INFO -> entries.filter { it.level == "I" }
             LogLevelFilter.WARN -> entries.filter { it.level == "W" }

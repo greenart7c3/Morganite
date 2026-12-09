@@ -1,7 +1,6 @@
 package com.greenart7c3.morganite.data
 
 import com.greenart7c3.morganite.logs.LogDatabase
-import com.greenart7c3.morganite.logs.LogEntry
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -12,9 +11,17 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+data class LogItem(
+    val id: Long,
+    val timestamp: Long,
+    val level: String,
+    val tag: String,
+    val message: String,
+)
+
 interface LogRepository {
-    val entries: StateFlow<List<LogEntry>>
-    fun formatEntry(entry: LogEntry): String
+    val entries: StateFlow<List<LogItem>>
+    fun formatEntry(entry: LogItem): String
     suspend fun clear()
 }
 
@@ -25,12 +32,22 @@ class AppLogRepository(
 ) : LogRepository {
     private val timeFormatter = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss.SSS", Locale.US)
 
-    override val entries: StateFlow<List<LogEntry>> = logDatabase.logDao()
+    override val entries: StateFlow<List<LogItem>> = logDatabase.logDao()
         .recent(viewerLimit)
-        .map { it.asReversed() }
+        .map { rows ->
+            rows.asReversed().map { entry ->
+                LogItem(
+                    id = entry.id,
+                    timestamp = entry.timestamp,
+                    level = entry.level,
+                    tag = entry.tag,
+                    message = entry.message,
+                )
+            }
+        }
         .stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
-    override fun formatEntry(entry: LogEntry): String {
+    override fun formatEntry(entry: LogItem): String {
         val formattedTime = Instant.ofEpochMilli(entry.timestamp)
             .atZone(ZoneId.systemDefault())
             .format(timeFormatter)

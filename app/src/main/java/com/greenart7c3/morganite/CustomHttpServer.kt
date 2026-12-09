@@ -75,7 +75,10 @@ class CustomHttpServer(
 
     suspend fun stop() {
         MorganiteLog.d(Morganite.TAG, "Stopping CustomHttpServer")
-        server.stopSuspend()
+        if (::server.isInitialized && isRunning.value) {
+            server.stopSuspend()
+        }
+        isRunning.value = false
         authorLookup.disconnect()
         torClients.stopTorIfRunning()
     }

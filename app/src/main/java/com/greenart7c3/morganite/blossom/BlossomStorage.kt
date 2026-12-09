@@ -58,10 +58,9 @@ internal suspend fun readBoundedBodyText(call: ApplicationCall, maxBytes: Long):
 
 internal class BlossomStorage(
     private val uploadStore: UploadStore,
-    private val database: BlossomDatabase,
+    private val dao: UploadDao,
     private val settingsStore: SettingsStore,
 ) {
-    private val dao get() = database.uploadDao()
     private val tika = Tika()
 
     suspend fun receiveBlob(

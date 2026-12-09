@@ -22,6 +22,7 @@ import com.greenart7c3.morganite.service.AndroidFileStore
 import com.greenart7c3.morganite.service.AndroidPortInUseNotifier
 import com.greenart7c3.morganite.service.HttpServerService
 import com.greenart7c3.morganite.tor.TorManager
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,7 +35,10 @@ val Context.morganite: Morganite
     get() = applicationContext as Morganite
 
 class Morganite : Application() {
-    val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        MorganiteLog.e(TAG, "Uncaught coroutine error", throwable)
+    }
+    val scope = CoroutineScope(Dispatchers.IO + SupervisorJob() + exceptionHandler)
     lateinit var settingsStore: SettingsStore
         private set
     lateinit var logRepository: LogRepository
@@ -69,21 +73,8 @@ class Morganite : Application() {
         serverController = AppServerController(httpServer, blossomServer, uploadStore, settingsManager, scope)
         blobRepository = AppBlobRepository(blossomDatabase, uploadStore, fileStore, blossomServer::urlFor)
 
-        startServersOnBoot(httpServer, blossomServer, settingsManager)
+        serverController.startServers()
         observeBlossomEnabledToggle(httpServer, blossomServer, settingsManager)
-    }
-
-    private fun startServersOnBoot(
-        httpServer: CustomHttpServer,
-        blossomServer: BlossomServer,
-        settingsStore: SettingsStore,
-    ) {
-        scope.launch {
-            httpServer.start()
-            if (settingsStore.settings.value.blossomEnabled) {
-                blossomServer.start()
-            }
-        }
     }
 
     private fun observeBlossomEnabledToggle(

@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.greenart7c3.morganite.R
-import com.greenart7c3.morganite.logs.LogEntry
+import com.greenart7c3.morganite.data.LogItem
 import com.greenart7c3.morganite.ui.LocalLogRepository
 import com.greenart7c3.morganite.ui.theme.LocalMorganiteColors
 import kotlinx.coroutines.launch
@@ -244,7 +244,7 @@ private fun LogsFilterRow(
 
 @Composable
 private fun LogsTerminalCard(
-    entries: List<LogEntry>,
+    entries: List<LogItem>,
     listState: LazyListState,
     showJumpToLatest: Boolean,
     onJumpToLatest: () -> Unit,
@@ -358,7 +358,7 @@ private fun ClearLogsDialog(
 
 @Composable
 private fun LogRow(
-    entry: LogEntry,
+    entry: LogItem,
     timeText: String,
 ) {
     val extended = LocalMorganiteColors.current
