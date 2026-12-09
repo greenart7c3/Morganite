@@ -5,15 +5,12 @@
     <string name="app_name_release">Morganite</string>
     <string name="stop">Остановить</string>
     <string name="start">Запустить</string>
-    <string name="storage_used_mb">Занято памяти: %1$s МБ</string>
     <string name="use_tor">Использовать Tor</string>
     <string name="use_tor_for_all_urls">Использовать Tor для всех URL</string>
     <string name="expose_blossom_via_tor">Открыть сервер Blossom через Tor</string>
-    <string name="onion_address">Onion-адрес: %1$s</string>
     <string name="tor_starting">Запуск Tor…</string>
     <string name="tor_off">Tor остановлен</string>
     <string name="tor_error">Ошибка Tor: %1$s</string>
-    <string name="clear_storage">Очистить хранилище</string>
     <string name="clear_storage_confirmation_title">Очистить хранилище?</string>
     <string name="clear_storage_confirmation_message">Все сохранённые блобы будут удалены. Это действие нельзя отменить.</string>
     <string name="confirm">Подтвердить</string>
@@ -25,7 +22,6 @@
     <string name="blossom_enabled">Раздавать загрузки с этого устройства</string>
     <string name="blossom_port">Порт %1$d</string>
     <string name="blossom_address">Прослушивает %1$s</string>
-    <string name="blossom_uploads_used">Загрузки: %1$s МБ</string>
     <string name="blossom_allowed_pubkeys">Разрешённые публичные ключи</string>
     <string name="blossom_add_pubkey">Публичный ключ npub или hex</string>
     <string name="blossom_invalid_pubkey">Недопустимый публичный ключ npub или hex</string>

@@ -1,5 +1,6 @@
 package com.greenart7c3.morganite.blossom
 
+import android.annotation.SuppressLint
 import android.content.Context
 import com.greenart7c3.morganite.logs.MorganiteLog
 import com.greenart7c3.morganite.Morganite
@@ -99,6 +100,7 @@ class UploadStore(context: Context) {
      * Bodies are streamed against this limit, so an upload or mirror without a
      * (truthful) length cannot fill the device up either.
      */
+    @SuppressLint("UsableSpace")
     fun availableBytes(): Long = (uploadDir.usableSpace - MIN_FREE_SPACE_BYTES).coerceAtLeast(0L)
 
     companion object {

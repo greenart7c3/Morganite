@@ -5,15 +5,12 @@
     <string name="app_name_release">Morganite</string>
     <string name="stop">หยุด</string>
     <string name="start">เริ่ม</string>
-    <string name="storage_used_mb">พื้นที่จัดเก็บที่ใช้: %1$s MB</string>
     <string name="use_tor">ใช้ Tor</string>
     <string name="use_tor_for_all_urls">ใช้ Tor สำหรับทุก URL</string>
     <string name="expose_blossom_via_tor">เปิดเซิร์ฟเวอร์ Blossom ผ่าน Tor</string>
-    <string name="onion_address">ที่อยู่ Onion: %1$s</string>
     <string name="tor_starting">กำลังเริ่ม Tor…</string>
     <string name="tor_off">Tor หยุดทำงานอยู่</string>
     <string name="tor_error">ข้อผิดพลาด Tor: %1$s</string>
-    <string name="clear_storage">ล้างพื้นที่จัดเก็บ</string>
     <string name="clear_storage_confirmation_title">ล้างพื้นที่จัดเก็บหรือไม่?</string>
     <string name="clear_storage_confirmation_message">การดำเนินการนี้จะลบ blob ที่จัดเก็บทั้งหมดและไม่สามารถย้อนกลับได้</string>
     <string name="confirm">ยืนยัน</string>
@@ -25,7 +22,6 @@
     <string name="blossom_enabled">ให้บริการอัปโหลดจากอุปกรณ์นี้</string>
     <string name="blossom_port">พอร์ต %1$d</string>
     <string name="blossom_address">กำลังรับฟังที่ %1$s</string>
-    <string name="blossom_uploads_used">อัปโหลด: %1$s MB</string>
     <string name="blossom_allowed_pubkeys">คีย์สาธารณะที่อนุญาต</string>
     <string name="blossom_add_pubkey">คีย์สาธารณะ npub หรือ hex</string>
     <string name="blossom_invalid_pubkey">ไม่ใช่คีย์สาธารณะ npub หรือ hex ที่ถูกต้อง</string>

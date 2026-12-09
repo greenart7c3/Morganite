@@ -5,15 +5,12 @@
     <string name="app_name_release">Morganite</string>
     <string name="stop">Durdur</string>
     <string name="start">Başlat</string>
-    <string name="storage_used_mb">Kullanılan depolama: %1$s MB</string>
     <string name="use_tor">Tor kullan</string>
     <string name="use_tor_for_all_urls">Tüm URL\'ler için Tor kullan</string>
     <string name="expose_blossom_via_tor">Blossom sunucusunu Tor üzerinden aç</string>
-    <string name="onion_address">Onion adresi: %1$s</string>
     <string name="tor_starting">Tor başlatılıyor…</string>
     <string name="tor_off">Tor durduruldu</string>
     <string name="tor_error">Tor hatası: %1$s</string>
-    <string name="clear_storage">Depolamayı temizle</string>
     <string name="clear_storage_confirmation_title">Depolama temizlensin mi?</string>
     <string name="clear_storage_confirmation_message">Bu işlem depolanan tüm blob\'ları silecektir. Bu işlem geri alınamaz.</string>
     <string name="confirm">Onayla</string>
@@ -25,7 +22,6 @@
     <string name="blossom_enabled">Yüklemeleri bu cihazdan sun</string>
     <string name="blossom_port">Bağlantı noktası %1$d</string>
     <string name="blossom_address">%1$s adresinde dinleniyor</string>
-    <string name="blossom_uploads_used">Yüklemeler: %1$s MB</string>
     <string name="blossom_allowed_pubkeys">İzin verilen açık anahtarlar</string>
     <string name="blossom_add_pubkey">npub veya hex açık anahtar</string>
     <string name="blossom_invalid_pubkey">Geçerli bir npub veya hex açık anahtar değil</string>

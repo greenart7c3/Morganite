@@ -5,15 +5,12 @@
     <string name="app_name_release">Morganite</string>
     <string name="stop">Hentikan</string>
     <string name="start">Mulai</string>
-    <string name="storage_used_mb">Penyimpanan terpakai: %1$s MB</string>
     <string name="use_tor">Gunakan Tor</string>
     <string name="use_tor_for_all_urls">Gunakan Tor untuk semua URL</string>
     <string name="expose_blossom_via_tor">Ekspos server Blossom melalui Tor</string>
-    <string name="onion_address">Alamat onion: %1$s</string>
     <string name="tor_starting">Memulai Tor…</string>
     <string name="tor_off">Tor dihentikan</string>
     <string name="tor_error">Kesalahan Tor: %1$s</string>
-    <string name="clear_storage">Hapus penyimpanan</string>
     <string name="clear_storage_confirmation_title">Hapus penyimpanan?</string>
     <string name="clear_storage_confirmation_message">Ini akan menghapus semua blob yang tersimpan. Tindakan ini tidak dapat dibatalkan.</string>
     <string name="confirm">Konfirmasi</string>
@@ -25,7 +22,6 @@
     <string name="blossom_enabled">Sajikan unggahan dari perangkat ini</string>
     <string name="blossom_port">Port %1$d</string>
     <string name="blossom_address">Mendengarkan di %1$s</string>
-    <string name="blossom_uploads_used">Unggahan: %1$s MB</string>
     <string name="blossom_allowed_pubkeys">Kunci publik yang diizinkan</string>
     <string name="blossom_add_pubkey">Kunci publik npub atau hex</string>
     <string name="blossom_invalid_pubkey">Bukan kunci publik npub atau hex yang valid</string>

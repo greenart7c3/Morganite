@@ -8,6 +8,7 @@ import android.os.Build
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.scale
 import com.greenart7c3.morganite.Morganite
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -169,11 +170,9 @@ object BlobPreviews {
         val longer = max(bitmap.width, bitmap.height)
         if (longer <= sizePx) return bitmap
         val scale = sizePx.toFloat() / longer
-        return Bitmap.createScaledBitmap(
-            bitmap,
+        return bitmap.scale(
             max(1, (bitmap.width * scale).toInt()),
             max(1, (bitmap.height * scale).toInt()),
-            true,
         )
     }
 }

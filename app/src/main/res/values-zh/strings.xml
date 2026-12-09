@@ -5,15 +5,12 @@
     <string name="app_name_release">Morganite</string>
     <string name="stop">停止</string>
     <string name="start">启动</string>
-    <string name="storage_used_mb">已用存储：%1$s MB</string>
     <string name="use_tor">使用 Tor</string>
     <string name="use_tor_for_all_urls">对所有 URL 使用 Tor</string>
     <string name="expose_blossom_via_tor">通过 Tor 公开 Blossom 服务器</string>
-    <string name="onion_address">Onion 地址：%1$s</string>
     <string name="tor_starting">正在启动 Tor…</string>
     <string name="tor_off">Tor 已停止</string>
     <string name="tor_error">Tor 错误：%1$s</string>
-    <string name="clear_storage">清除存储</string>
     <string name="clear_storage_confirmation_title">清除存储？</string>
     <string name="clear_storage_confirmation_message">这将删除所有已存储的 Blob。此操作无法撤销。</string>
     <string name="confirm">确认</string>
@@ -25,7 +22,6 @@
     <string name="blossom_enabled">从此设备提供上传服务</string>
     <string name="blossom_port">端口 %1$d</string>
     <string name="blossom_address">正在监听 %1$s</string>
-    <string name="blossom_uploads_used">上传：%1$s MB</string>
     <string name="blossom_allowed_pubkeys">允许的公钥</string>
     <string name="blossom_add_pubkey">npub 或十六进制公钥</string>
     <string name="blossom_invalid_pubkey">无效的 npub 或十六进制公钥</string>

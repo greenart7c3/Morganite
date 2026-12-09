@@ -5,15 +5,12 @@
     <string name="app_name_release">Morganite</string>
     <string name="stop">Stop</string>
     <string name="start">Start</string>
-    <string name="storage_used_mb">Storage used: %1$s MB</string>
     <string name="use_tor">Use Tor</string>
     <string name="use_tor_for_all_urls">Use Tor for all URLs</string>
     <string name="expose_blossom_via_tor">Expose the Blossom server over Tor</string>
-    <string name="onion_address">Onion address: %1$s</string>
     <string name="tor_starting">Starting Tor…</string>
     <string name="tor_off">Tor is stopped</string>
     <string name="tor_error">Tor error: %1$s</string>
-    <string name="clear_storage">Clear storage</string>
     <string name="clear_storage_confirmation_title">Clear storage?</string>
     <string name="clear_storage_confirmation_message">This will delete all stored blobs. This action cannot be undone.</string>
     <string name="confirm">Confirm</string>
@@ -25,7 +22,6 @@
     <string name="blossom_enabled">Serve uploads from this device</string>
     <string name="blossom_port">Port %1$d</string>
     <string name="blossom_address">Listening on %1$s</string>
-    <string name="blossom_uploads_used">Uploads: %1$s MB</string>
     <string name="blossom_allowed_pubkeys">Allowed public keys</string>
     <string name="blossom_add_pubkey">npub or hex public key</string>
     <string name="blossom_invalid_pubkey">Not a valid npub or hex public key</string>

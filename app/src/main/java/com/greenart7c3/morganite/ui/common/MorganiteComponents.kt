@@ -71,8 +71,8 @@ fun StatusPill(
     text: String,
     dotColor: Color,
     containerColor: Color,
-    contentColor: Color = dotColor,
     modifier: Modifier = Modifier,
+    contentColor: Color = dotColor,
 ) {
     Surface(
         modifier = modifier,

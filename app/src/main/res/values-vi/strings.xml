@@ -5,15 +5,12 @@
     <string name="app_name_release">Morganite</string>
     <string name="stop">Dừng</string>
     <string name="start">Bắt đầu</string>
-    <string name="storage_used_mb">Dung lượng đã dùng: %1$s MB</string>
     <string name="use_tor">Sử dụng Tor</string>
     <string name="use_tor_for_all_urls">Sử dụng Tor cho tất cả URL</string>
     <string name="expose_blossom_via_tor">Công khai máy chủ Blossom qua Tor</string>
-    <string name="onion_address">Địa chỉ onion: %1$s</string>
     <string name="tor_starting">Đang khởi động Tor…</string>
     <string name="tor_off">Tor đã dừng</string>
     <string name="tor_error">Lỗi Tor: %1$s</string>
-    <string name="clear_storage">Xóa bộ nhớ</string>
     <string name="clear_storage_confirmation_title">Xóa bộ nhớ?</string>
     <string name="clear_storage_confirmation_message">Thao tác này sẽ xóa toàn bộ blob đã lưu. Không thể hoàn tác thao tác này.</string>
     <string name="confirm">Xác nhận</string>
@@ -25,7 +22,6 @@
     <string name="blossom_enabled">Phục vụ tệp tải lên từ thiết bị này</string>
     <string name="blossom_port">Cổng %1$d</string>
     <string name="blossom_address">Đang lắng nghe trên %1$s</string>
-    <string name="blossom_uploads_used">Tải lên: %1$s MB</string>
     <string name="blossom_allowed_pubkeys">Khóa công khai được phép</string>
     <string name="blossom_add_pubkey">Khóa công khai npub hoặc hex</string>
     <string name="blossom_invalid_pubkey">Không phải khóa công khai npub hoặc hex hợp lệ</string>
