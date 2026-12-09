@@ -15,13 +15,11 @@ import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
 
-/** What kind of preview a blob gets, from its MIME type. */
 enum class BlobKind { IMAGE, VIDEO, AUDIO, TEXT, OTHER }
 
 fun kindOf(mimeType: String?): BlobKind {
     val type = mimeType?.substringBefore(';')?.trim()?.lowercase() ?: return BlobKind.OTHER
     return when {
-        // SVG is XML that may carry scripts; it is never rendered, only labelled.
         type == "image/svg+xml" -> BlobKind.TEXT
         type.startsWith("image/") -> BlobKind.IMAGE
         type.startsWith("video/") -> BlobKind.VIDEO
@@ -33,25 +31,17 @@ fun kindOf(mimeType: String?): BlobKind {
 
 private val TEXT_TYPES = setOf("application/json", "application/xml", "application/javascript")
 
-/**
- * Thumbnails and MIME types for the file browser, decoded off the main thread and
- * memoised in memory. Blobs come from untrusted sources and can be huge, so images
- * are always decoded down to the requested size, never at full resolution.
- */
 object BlobPreviews {
     private val mimeTypes = ConcurrentHashMap<String, String>()
 
-    // Sized in kilobytes: about 1/8 of the app's heap.
     private val bitmaps = object : LruCache<String, ImageBitmap>((Runtime.getRuntime().maxMemory() / 1024 / 8).toInt()) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = max(1, value.width * value.height * 4 / 1024)
     }
 
-    // Remembers blobs that could not be decoded so scrolling does not retry them.
     private val failed = ConcurrentHashMap.newKeySet<String>()
 
     fun cachedMimeType(hash: String): String? = mimeTypes[hash]
 
-    /** The recorded type when known, otherwise sniffed from the file's first bytes (once per blob). */
     suspend fun mimeType(
         hash: String,
         file: File,
@@ -89,7 +79,6 @@ object BlobPreviews {
         }
     }.getOrNull()
 
-    /** The first [maxChars] characters of a text blob. */
     suspend fun textSnippet(file: File, maxChars: Int = 4000): String? = withContext(Dispatchers.IO) {
         runCatching {
             file.inputStream().use { input ->
@@ -100,7 +89,6 @@ object BlobPreviews {
         }.getOrNull()
     }
 
-    /** Forgets a deleted blob. */
     fun forget(hash: String) {
         mimeTypes.remove(hash)
         val prefix = "$hash:"
@@ -112,8 +100,6 @@ object BlobPreviews {
 
     private fun decodeImage(file: File, sizePx: Int): Bitmap? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            // ImageDecoder also handles HEIF and AVIF; the listener shrinks the
-            // image while decoding instead of afterwards.
             return ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
                 val longer = max(info.size.width, info.size.height)
                 if (longer > sizePx) {

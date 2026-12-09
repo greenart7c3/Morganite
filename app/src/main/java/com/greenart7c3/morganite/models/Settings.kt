@@ -11,19 +11,12 @@ import kotlinx.coroutines.flow.asStateFlow
 data class Settings(
     val useTor: Boolean = false,
     val useTorForAllUrls: Boolean = false,
-    /** Whether the Blossom server (uploads) runs next to the local cache. */
     val blossomEnabled: Boolean = true,
-    /** Hex pubkeys allowed to upload to the Blossom server. */
     val allowedPubkeys: Set<String> = emptySet(),
-    /** Public URL of this server, used in returned blob descriptors when set. */
     val publicBaseUrl: String = "",
-    /** Whether the Blossom server is also reachable through a Tor onion service. */
     val exposeViaTor: Boolean = false,
 ) {
-    /** The onion service runs only while the Blossom server it points at is enabled. */
     val exposesOnion: Boolean get() = exposeViaTor && blossomEnabled
-
-    /** Whether the built-in Tor has to run: for outgoing fetches or for the onion service. */
     val needsTor: Boolean get() = useTor || exposesOnion
 }
 

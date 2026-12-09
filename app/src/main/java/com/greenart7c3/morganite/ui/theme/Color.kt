@@ -2,7 +2,6 @@ package com.greenart7c3.morganite.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Dark theme — Morganite Obsidian & Rose
 val MorganiteRoseDark = Color(0xFFF4B4C0)
 val MorganiteOnRoseDark = Color(0xFF4A1926)
 val MorganiteRoseContainerDark = Color(0xFF3E222B)
@@ -34,7 +33,6 @@ val MorganiteOnErrorDark = Color(0xFF531310)
 val MorganiteErrorContainerDark = Color(0xFF471C1B)
 val MorganiteOnErrorContainerDark = Color(0xFFFFDAD6)
 
-// Light theme — Morganite Blush & Porcelain
 val MorganiteRoseLight = Color(0xFF9E3B56)
 val MorganiteOnRoseLight = Color(0xFFFFFFFF)
 val MorganiteRoseContainerLight = Color(0xFFFADADD)
@@ -66,7 +64,6 @@ val MorganiteOnErrorLight = Color(0xFFFFFFFF)
 val MorganiteErrorContainerLight = Color(0xFFFFDAD6)
 val MorganiteOnErrorContainerLight = Color(0xFF410002)
 
-// Semantic status & terminal colors
 val StatusActiveDark = Color(0xFF6DD58C)
 val StatusActiveContainerDark = Color(0xFF1B3324)
 val StatusActiveLight = Color(0xFF1B873F)
