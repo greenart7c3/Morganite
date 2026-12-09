@@ -9,7 +9,6 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
-import com.greenart7c3.morganite.Morganite
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -53,11 +52,16 @@ object BlobPreviews {
     fun cachedMimeType(hash: String): String? = mimeTypes[hash]
 
     /** The recorded type when known, otherwise sniffed from the file's first bytes (once per blob). */
-    suspend fun mimeType(hash: String, file: File, recorded: String?): String {
+    suspend fun mimeType(
+        hash: String,
+        file: File,
+        recorded: String?,
+        detectMimeType: (File) -> String,
+    ): String {
         if (!recorded.isNullOrBlank()) return recorded
         mimeTypes[hash]?.let { return it }
         return withContext(Dispatchers.IO) {
-            Morganite.instance.httpServer.fileStore.detectMimeType(file)
+            detectMimeType(file)
         }.also { mimeTypes[hash] = it }
     }
 

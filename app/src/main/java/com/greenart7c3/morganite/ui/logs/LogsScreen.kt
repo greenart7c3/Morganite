@@ -54,9 +54,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.greenart7c3.morganite.Morganite
 import com.greenart7c3.morganite.R
 import com.greenart7c3.morganite.logs.LogEntry
+import com.greenart7c3.morganite.ui.LocalLogRepository
 import com.greenart7c3.morganite.ui.theme.LocalMorganiteColors
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -71,7 +71,8 @@ fun LogsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val extended = LocalMorganiteColors.current
-    val entries by Morganite.instance.logEntries.collectAsStateWithLifecycle()
+    val logRepository = LocalLogRepository.current
+    val entries by logRepository.entries.collectAsStateWithLifecycle()
 
     var filter by rememberSaveable { mutableStateOf(LogLevelFilter.ALL) }
     var followLogs by rememberSaveable { mutableStateOf(true) }
@@ -135,7 +136,7 @@ fun LogsScreen(modifier: Modifier = Modifier) {
                     enabled = filteredEntries.isNotEmpty(),
                     onClick = {
                         val text = filteredEntries.joinToString("\n") {
-                            Morganite.instance.formatLogEntry(it)
+                            logRepository.formatEntry(it)
                         }
                         val intent = Intent(Intent.ACTION_SEND)
                             .setType("text/plain")
@@ -271,8 +272,8 @@ fun LogsScreen(modifier: Modifier = Modifier) {
                 TextButton(
                     onClick = {
                         showClearDialog = false
-                        Morganite.instance.scope.launch {
-                            Morganite.instance.logDatabase.logDao().deleteAll()
+                        scope.launch {
+                            logRepository.clear()
                         }
                     },
                 ) {

@@ -1,18 +1,17 @@
 package com.greenart7c3.morganite.blossom
 
+import com.greenart7c3.morganite.BLOSSOM_PORT_IN_USE_NOTIFICATION_ID
 import com.greenart7c3.morganite.COPY_BUFFER_SIZE
 import com.greenart7c3.morganite.CustomHttpServer
 import com.greenart7c3.morganite.SizeLimitExceededException
 import com.greenart7c3.morganite.applyCorsHeaders
-import com.greenart7c3.morganite.cancelPortInUseNotification
 import com.greenart7c3.morganite.canBindPort
-import com.greenart7c3.morganite.BLOSSOM_PORT_IN_USE_NOTIFICATION_ID
+import com.greenart7c3.morganite.data.SettingsStore
 import com.greenart7c3.morganite.localIpv4Address
 import com.greenart7c3.morganite.logs.MorganiteLog
 import com.greenart7c3.morganite.models.BlobDescriptor
-import com.greenart7c3.morganite.models.SettingsManager
-import com.greenart7c3.morganite.notifyPortInUse
 import com.greenart7c3.morganite.respondOptions
+import com.greenart7c3.morganite.service.PortInUseNotifier
 import com.greenart7c3.morganite.toHex
 import com.vitorpamplona.quartz.nip01Core.core.Event
 import com.vitorpamplona.quartz.nip01Core.crypto.verify
@@ -82,7 +81,8 @@ class BlossomServer(
     val uploadStore: UploadStore,
     val httpServer: CustomHttpServer,
     val database: BlossomDatabase,
-    val settingsManager: SettingsManager,
+    val settingsStore: SettingsStore,
+    private val portInUseNotifier: PortInUseNotifier,
 ) {
     val isRunning = MutableStateFlow(value = false)
     val portInUse = MutableStateFlow(value = false)
@@ -103,11 +103,11 @@ class BlossomServer(
         if (!canBindPort(BLOSSOM_SERVER_PORT)) {
             portInUse.value = true
             MorganiteLog.e(TAG, "Port $BLOSSOM_SERVER_PORT is already in use by another app")
-            notifyPortInUse(BLOSSOM_SERVER_PORT, BLOSSOM_PORT_IN_USE_NOTIFICATION_ID)
+            portInUseNotifier.notify(BLOSSOM_SERVER_PORT, BLOSSOM_PORT_IN_USE_NOTIFICATION_ID)
             return
         }
         portInUse.value = false
-        cancelPortInUseNotification(BLOSSOM_PORT_IN_USE_NOTIFICATION_ID)
+        portInUseNotifier.cancel(BLOSSOM_PORT_IN_USE_NOTIFICATION_ID)
 
         // Always build a fresh engine: a CIO engine that was stopped does not bind
         // its port again when it is restarted, it only reports ApplicationStarted.
@@ -128,7 +128,7 @@ class BlossomServer(
 
     fun dismissPortInUseError() {
         portInUse.value = false
-        cancelPortInUseNotification(BLOSSOM_PORT_IN_USE_NOTIFICATION_ID)
+        portInUseNotifier.cancel(BLOSSOM_PORT_IN_USE_NOTIFICATION_ID)
     }
 
     private fun startMonitoring() {
@@ -270,10 +270,10 @@ class BlossomServer(
             verb = verb,
             hash = hash,
             host = request.header(HttpHeaders.Host),
-            allowedPubkeys = settingsManager.settings.value.allowedPubkeys,
+            allowedPubkeys = settingsStore.settings.value.allowedPubkeys,
             requireAllowlist = requireAllowlist,
             nowSeconds = System.currentTimeMillis() / 1000,
-            publicBaseUrl = settingsManager.settings.value.publicBaseUrl,
+            publicBaseUrl = settingsStore.settings.value.publicBaseUrl,
         )
         if (outcome is BlossomAuthOutcome.Denied) {
             respondError(HttpStatusCode.fromValue(outcome.status), outcome.reason)
@@ -797,7 +797,7 @@ class BlossomServer(
      * the client itself used.
      */
     private fun blobUrl(hash: String, type: String, host: String?): String {
-        val configured = settingsManager.settings.value.publicBaseUrl.trim().trimEnd('/')
+        val configured = settingsStore.settings.value.publicBaseUrl.trim().trimEnd('/')
         val base = configured.ifBlank { "http://" + (host ?: "localhost:$BLOSSOM_SERVER_PORT") }
         return "$base/$hash${extensionFor(type)}"
     }

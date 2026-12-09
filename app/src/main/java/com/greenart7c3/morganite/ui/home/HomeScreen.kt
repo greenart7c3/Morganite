@@ -43,19 +43,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.greenart7c3.morganite.Morganite
 import com.greenart7c3.morganite.R
 import com.greenart7c3.morganite.SERVER_PORT
 import com.greenart7c3.morganite.blossom.BLOSSOM_SERVER_PORT
 import com.greenart7c3.morganite.localIpv4Address
 import com.greenart7c3.morganite.models.Settings
 import com.greenart7c3.morganite.tor.TorManager
+import com.greenart7c3.morganite.ui.LocalServerController
+import com.greenart7c3.morganite.ui.LocalSettingsStore
 import com.greenart7c3.morganite.ui.common.CopyableAddressRow
 import com.greenart7c3.morganite.ui.common.SectionCard
 import com.greenart7c3.morganite.ui.common.StatusPill
 import com.greenart7c3.morganite.ui.common.formatBytes
 import com.greenart7c3.morganite.ui.theme.LocalMorganiteColors
-import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
@@ -63,12 +63,14 @@ fun HomeScreen(
     onClearStorage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cacheRunning by Morganite.instance.httpServer.isRunning.collectAsStateWithLifecycle()
-    val blossomRunning by Morganite.instance.blossomServer.isRunning.collectAsStateWithLifecycle()
-    val settings by Morganite.instance.settingsManager.settings.collectAsStateWithLifecycle()
-    val cacheSize by Morganite.instance.httpServer.fileStore.size.collectAsStateWithLifecycle()
-    val uploadsSize by Morganite.instance.uploadStore.size.collectAsStateWithLifecycle()
-    val torState by TorManager.state.collectAsStateWithLifecycle()
+    val serverController = LocalServerController.current
+    val settingsStore = LocalSettingsStore.current
+    val cacheRunning by serverController.cacheRunning.collectAsStateWithLifecycle()
+    val blossomRunning by serverController.blossomRunning.collectAsStateWithLifecycle()
+    val settings by settingsStore.settings.collectAsStateWithLifecycle()
+    val cacheSize by serverController.cacheSize.collectAsStateWithLifecycle()
+    val uploadsSize by serverController.uploadsSize.collectAsStateWithLifecycle()
+    val torState by serverController.torState.collectAsStateWithLifecycle()
 
     val anyRunning = cacheRunning || blossomRunning
     val lanAddress = remember(blossomRunning, cacheRunning) { localIpv4Address() }
@@ -88,6 +90,13 @@ fun HomeScreen(
             blossomRunning = blossomRunning,
             blossomEnabled = settings.blossomEnabled,
             torState = torState,
+            onToggleServices = {
+                if (anyRunning) {
+                    serverController.stopServers()
+                } else {
+                    serverController.startServers()
+                }
+            },
         )
 
         QuickAccessCard(
@@ -152,6 +161,7 @@ private fun ServicesHeroCard(
     blossomRunning: Boolean,
     blossomEnabled: Boolean,
     torState: TorManager.State,
+    onToggleServices: () -> Unit,
 ) {
     val extended = LocalMorganiteColors.current
     val heroBg = if (anyRunning) {
@@ -183,19 +193,7 @@ private fun ServicesHeroCard(
             }
 
             Button(
-                onClick = {
-                    Morganite.instance.scope.launch {
-                        if (anyRunning) {
-                            Morganite.instance.blossomServer.stop()
-                            Morganite.instance.httpServer.stop()
-                        } else {
-                            Morganite.instance.httpServer.start()
-                            if (Morganite.instance.settingsManager.settings.value.blossomEnabled) {
-                                Morganite.instance.blossomServer.start()
-                            }
-                        }
-                    }
-                },
+                onClick = onToggleServices,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,

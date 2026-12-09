@@ -3,6 +3,7 @@ package com.greenart7c3.morganite.models
 import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.core.content.edit
+import com.greenart7c3.morganite.data.SettingsStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -26,7 +27,7 @@ data class Settings(
     val needsTor: Boolean get() = useTor || exposesOnion
 }
 
-class SettingsManager(context: Context) {
+class SettingsManager(context: Context) : SettingsStore {
     private val sharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     private val _settings = MutableStateFlow(
@@ -37,43 +38,43 @@ class SettingsManager(context: Context) {
             allowedPubkeys = sharedPreferences.getStringSet("allowedPubkeys", emptySet())?.toSet() ?: emptySet(),
             publicBaseUrl = sharedPreferences.getString("publicBaseUrl", "") ?: "",
             exposeViaTor = sharedPreferences.getBoolean("exposeViaTor", false),
-        )
+        ),
     )
-    val settings = _settings.asStateFlow()
+    override val settings = _settings.asStateFlow()
 
-    fun updateUseTor(useTor: Boolean) {
+    override fun updateUseTor(useTor: Boolean) {
         sharedPreferences.edit { putBoolean("useTor", useTor) }
         _settings.value = _settings.value.copy(useTor = useTor)
     }
 
-    fun updateUseTorForAllUrls(useTorForAllUrls: Boolean) {
+    override fun updateUseTorForAllUrls(useTorForAllUrls: Boolean) {
         sharedPreferences.edit { putBoolean("useTorForAllUrls", useTorForAllUrls) }
         _settings.value = _settings.value.copy(useTorForAllUrls = useTorForAllUrls)
     }
 
-    fun updateBlossomEnabled(enabled: Boolean) {
+    override fun updateBlossomEnabled(enabled: Boolean) {
         sharedPreferences.edit { putBoolean("blossomEnabled", enabled) }
         _settings.value = _settings.value.copy(blossomEnabled = enabled)
     }
 
-    fun addAllowedPubkey(pubkey: String) {
+    override fun addAllowedPubkey(pubkey: String) {
         val allowed = _settings.value.allowedPubkeys + pubkey
         sharedPreferences.edit { putStringSet("allowedPubkeys", allowed) }
         _settings.value = _settings.value.copy(allowedPubkeys = allowed)
     }
 
-    fun removeAllowedPubkey(pubkey: String) {
+    override fun removeAllowedPubkey(pubkey: String) {
         val allowed = _settings.value.allowedPubkeys - pubkey
         sharedPreferences.edit { putStringSet("allowedPubkeys", allowed) }
         _settings.value = _settings.value.copy(allowedPubkeys = allowed)
     }
 
-    fun updatePublicBaseUrl(url: String) {
+    override fun updatePublicBaseUrl(url: String) {
         sharedPreferences.edit { putString("publicBaseUrl", url) }
         _settings.value = _settings.value.copy(publicBaseUrl = url)
     }
 
-    fun updateExposeViaTor(expose: Boolean) {
+    override fun updateExposeViaTor(expose: Boolean) {
         sharedPreferences.edit { putBoolean("exposeViaTor", expose) }
         _settings.value = _settings.value.copy(exposeViaTor = expose)
     }

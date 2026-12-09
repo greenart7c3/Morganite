@@ -1,6 +1,5 @@
 package com.greenart7c3.morganite.tor
 
-import android.content.Context
 import com.greenart7c3.morganite.Morganite
 import com.greenart7c3.morganite.blossom.BLOSSOM_SERVER_PORT
 import com.greenart7c3.morganite.logs.MorganiteLog
@@ -64,8 +63,29 @@ object TorManager {
     /** Port of the authenticated SOCKS5 listener, or 0 while there is none. */
     val socksPort: StateFlow<Int> = _socksPort.asStateFlow()
 
-    private val appContext: Context get() = Morganite.instance
-    private val appScope: CoroutineScope get() = Morganite.instance.scope
+    @Volatile
+    private var installedFilesDir: File? = null
+
+    @Volatile
+    private var installedDataDir: File? = null
+
+    @Volatile
+    private var installedScope: CoroutineScope? = null
+
+    fun install(filesDir: File, dataDir: File, scope: CoroutineScope) {
+        installedFilesDir = filesDir
+        installedDataDir = dataDir
+        installedScope = scope
+    }
+
+    private val filesDir: File
+        get() = checkNotNull(installedFilesDir) { "TorManager.install() has not been called" }
+
+    private val dataDir: File
+        get() = checkNotNull(installedDataDir) { "TorManager.install() has not been called" }
+
+    private val appScope: CoroutineScope
+        get() = checkNotNull(installedScope) { "TorManager.install() has not been called" }
 
     @Volatile
     private var startedOrStartingJob: Job? = null
@@ -257,7 +277,7 @@ object TorManager {
         MorganiteLog.i(Morganite.TAG, "Starting built-in Tor: ${ArtiNative.getVersion()}")
 
         deleteLegacyTorServiceData()
-        val dataDir = File(appContext.filesDir, "arti").apply { mkdirs() }
+        val dataDir = File(filesDir, "arti").apply { mkdirs() }
         val result = ArtiNative.initialize(dataDir.absolutePath)
         if (result != 0) {
             fail("Arti failed to initialize ($result)")
@@ -309,7 +329,7 @@ object TorManager {
 
     /** Removes what tor-android's C tor left behind; Arti does not reuse it. */
     private fun deleteLegacyTorServiceData() {
-        val dir = File(appContext.dataDir, "app_$LEGACY_TOR_SERVICE_DIR")
+        val dir = File(dataDir, "app_$LEGACY_TOR_SERVICE_DIR")
         if (dir.exists()) {
             runCatching { dir.deleteRecursively() }
                 .onSuccess { MorganiteLog.i(Morganite.TAG, "Removed legacy tor-android data") }

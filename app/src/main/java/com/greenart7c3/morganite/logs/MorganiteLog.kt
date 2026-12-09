@@ -2,15 +2,21 @@ package com.greenart7c3.morganite.logs
 
 import android.util.Log
 import com.greenart7c3.morganite.BuildConfig
-import com.greenart7c3.morganite.Morganite
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/**
- * Logging entry point for the app. Persists every log line to the local Room
- * database (the source of truth for the in-app log viewer) and, in debug builds
- * only, also forwards to [android.util.Log] so `adb logcat` keeps working.
- */
 object MorganiteLog {
+    @Volatile
+    private var logDao: LogDao? = null
+
+    @Volatile
+    private var scope: CoroutineScope? = null
+
+    fun install(database: LogDatabase, appScope: CoroutineScope) {
+        logDao = database.logDao()
+        scope = appScope
+    }
+
     fun d(tag: String, message: String) = log("D", tag, message, null)
 
     fun i(tag: String, message: String) = log("I", tag, message, null)
@@ -29,15 +35,15 @@ object MorganiteLog {
             }
         }
 
+        val dao = logDao ?: return
+        val appScope = scope ?: return
         val fullMessage = if (throwable != null) {
             "$message\n${Log.getStackTraceString(throwable)}"
         } else {
             message
         }
 
-        val app = Morganite.instance
-        val dao = LogDatabase.getInstance(app).logDao()
-        app.scope.launch {
+        appScope.launch {
             try {
                 dao.insert(
                     LogEntry(

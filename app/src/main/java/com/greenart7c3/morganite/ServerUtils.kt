@@ -1,15 +1,5 @@
 package com.greenart7c3.morganite
 
-import android.Manifest
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.core.app.NotificationChannelCompat
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.greenart7c3.morganite.logs.MorganiteLog
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -24,8 +14,8 @@ import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.Proxy
 import java.net.NetworkInterface
+import java.net.Proxy
 import java.net.ServerSocket
 import java.net.SocketTimeoutException
 
@@ -155,50 +145,6 @@ internal fun canBindPort(port: Int): Boolean = try {
 } catch (e: BindException) {
     MorganiteLog.e(Morganite.TAG, "Cannot bind port $port: ${e.message}")
     false
-}
-
-/**
- * The servers can also be started from the background (app startup revives them
- * through the foreground service), where no dialog is visible — so the
- * port-in-use error is surfaced as a notification as well. Tapping it opens the
- * app; it is cancelled once a later start attempt succeeds or the dialog is
- * dismissed.
- */
-@Suppress("MissingPermission")
-internal fun notifyPortInUse(port: Int, notificationId: Int) {
-    val context = Morganite.instance
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-    ) {
-        MorganiteLog.w(Morganite.TAG, "Missing POST_NOTIFICATIONS permission, skipping port-in-use notification")
-        return
-    }
-
-    val notificationManager = NotificationManagerCompat.from(context)
-    val channel = NotificationChannelCompat.Builder(PORT_IN_USE_CHANNEL_ID, NotificationManager.IMPORTANCE_DEFAULT)
-        .setName(context.getString(R.string.port_in_use_channel))
-        .build()
-    notificationManager.createNotificationChannel(channel)
-
-    val intent = Intent(context, MainActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-    }
-    val pendingIntent = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-    val message = context.getString(R.string.port_in_use_message, port)
-    val notification = NotificationCompat.Builder(context, PORT_IN_USE_CHANNEL_ID)
-        .setContentTitle(context.getString(R.string.port_in_use_title))
-        .setContentText(message)
-        .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-        .setSmallIcon(R.mipmap.ic_launcher)
-        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-        .setContentIntent(pendingIntent)
-        .setAutoCancel(true)
-        .build()
-    notificationManager.notify(notificationId, notification)
-}
-
-internal fun cancelPortInUseNotification(notificationId: Int) {
-    NotificationManagerCompat.from(Morganite.instance).cancel(notificationId)
 }
 
 /**

@@ -20,6 +20,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.greenart7c3.morganite.blossom.BLOSSOM_SERVER_PORT
+import com.greenart7c3.morganite.ui.LocalServerController
+import com.greenart7c3.morganite.ui.appDependencies
 import com.greenart7c3.morganite.ui.common.ClearStorageDialog
 import com.greenart7c3.morganite.ui.common.PortInUseDialog
 import com.greenart7c3.morganite.ui.files.FilesScreen
@@ -56,8 +59,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MorganiteTheme {
-                MorganiteApp()
+            CompositionLocalProvider(*appDependencies(morganite)) {
+                MorganiteTheme {
+                    MorganiteApp()
+                }
             }
         }
     }
@@ -77,8 +82,9 @@ private fun MorganiteApp() {
     var currentTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var showClearDialog by remember { mutableStateOf(false) }
 
-    val portInUse by Morganite.instance.httpServer.portInUse.collectAsStateWithLifecycle()
-    val blossomPortInUse by Morganite.instance.blossomServer.portInUse.collectAsStateWithLifecycle()
+    val serverController = LocalServerController.current
+    val portInUse by serverController.cachePortInUse.collectAsStateWithLifecycle()
+    val blossomPortInUse by serverController.blossomPortInUse.collectAsStateWithLifecycle()
 
     if (currentTab != AppTab.HOME) {
         BackHandler { currentTab = AppTab.HOME }
@@ -139,18 +145,21 @@ private fun MorganiteApp() {
     }
 
     if (showClearDialog) {
-        ClearStorageDialog(onDismiss = { showClearDialog = false })
+        ClearStorageDialog(
+            onConfirm = { serverController.clearCache() },
+            onDismiss = { showClearDialog = false },
+        )
     }
     if (portInUse) {
         PortInUseDialog(
             port = SERVER_PORT,
-            onDismiss = { Morganite.instance.httpServer.dismissPortInUseError() },
+            onDismiss = { serverController.dismissCachePortInUse() },
         )
     }
     if (blossomPortInUse) {
         PortInUseDialog(
             port = BLOSSOM_SERVER_PORT,
-            onDismiss = { Morganite.instance.blossomServer.dismissPortInUseError() },
+            onDismiss = { serverController.dismissBlossomPortInUse() },
         )
     }
 }

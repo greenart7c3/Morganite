@@ -1,8 +1,9 @@
 package com.greenart7c3.morganite
 
+import com.greenart7c3.morganite.data.SettingsStore
 import com.greenart7c3.morganite.logs.MorganiteLog
-import com.greenart7c3.morganite.models.SettingsManager
 import com.greenart7c3.morganite.service.FileStore
+import com.greenart7c3.morganite.service.PortInUseNotifier
 import com.greenart7c3.morganite.tor.TorManager
 import com.vitorpamplona.quartz.nip01Core.relay.client.NostrClient
 import com.vitorpamplona.quartz.nip01Core.relay.client.accessories.downloadFirstEvent
@@ -37,6 +38,7 @@ import io.ktor.server.routing.head
 import io.ktor.server.routing.options
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -107,14 +109,16 @@ private class RetryableTimeoutException(cause: Throwable) : Exception(cause)
 
 class CustomHttpServer(
     val fileStore: FileStore,
-    val settingsManager: SettingsManager,
+    val settingsStore: SettingsStore,
+    private val scope: CoroutineScope,
+    private val portInUseNotifier: PortInUseNotifier,
 ) {
     val isRunning = MutableStateFlow(value = false)
     val portInUse = MutableStateFlow(value = false)
     lateinit var server: EmbeddedServer<CIOApplicationEngine, CIOApplicationEngine.Configuration>
     @Volatile private var rootClient = OkHttpClient.Builder().build()
     @Volatile private var torClient = OkHttpClient.Builder().build()
-    val socketBuilder = BasicOkHttpWebSocket.Builder { _ -> if (settingsManager.settings.value.useTor) torClient else rootClient }
+    val socketBuilder = BasicOkHttpWebSocket.Builder { _ -> if (settingsStore.settings.value.useTor) torClient else rootClient }
     val nostrClient = NostrClient(socketBuilder)
 
     private val fallbackRelays = listOf(
@@ -149,18 +153,18 @@ class CustomHttpServer(
 
         // The built-in Tor binds a fresh SOCKS port on every start: rebuild the
         // clients whenever it changes (including back to 0 when Tor stops).
-        Morganite.instance.scope.launch {
+        scope.launch {
             TorManager.socksPort.collect { updateClients() }
         }
 
-        Morganite.instance.scope.launch {
+        scope.launch {
             // The settings StateFlow emits its current value on collect, so the
             // first iteration here (previousTor == null) is effectively "app
             // startup": if Tor was left enabled, it is brought up immediately.
             // Later emissions only act on actual transitions of the Tor settings —
             // toggling an unrelated setting must not resurrect Tor after a stop.
             var previousTor: Pair<Boolean, Boolean>? = null
-            settingsManager.settings.collect {
+            settingsStore.settings.collect {
                 val tor = it.needsTor to it.exposesOnion
                 if (tor != previousTor) {
                     if (it.needsTor) {
@@ -181,7 +185,7 @@ class CustomHttpServer(
 
     @Synchronized
     private fun updateClients() {
-        val settings = settingsManager.settings.value
+        val settings = settingsStore.settings.value
         val socksPort = TorManager.socksPort.value
         val config = (settings.useTor to settings.useTorForAllUrls) to socksPort
         if (config == clientsBuiltFor) return
@@ -231,7 +235,7 @@ class CustomHttpServer(
         val clientsToRelease = setOf(oldRootClient, oldTorClient)
             .filter { it !== rootClient && it !== torClient }
         if (clientsToRelease.isNotEmpty()) {
-            Morganite.instance.scope.launch {
+            scope.launch {
                 for (old in clientsToRelease) {
                     old.connectionPool.evictAll()
                     old.dispatcher.executorService.shutdown()
@@ -250,17 +254,17 @@ class CustomHttpServer(
         if (!canBindPort(SERVER_PORT)) {
             portInUse.value = true
             MorganiteLog.e(Morganite.TAG, "Port $SERVER_PORT is already in use by another app")
-            notifyPortInUse(SERVER_PORT, CACHE_PORT_IN_USE_NOTIFICATION_ID)
+            portInUseNotifier.notify(SERVER_PORT, CACHE_PORT_IN_USE_NOTIFICATION_ID)
             return
         }
         portInUse.value = false
-        cancelPortInUseNotification(CACHE_PORT_IN_USE_NOTIFICATION_ID)
+        portInUseNotifier.cancel(CACHE_PORT_IN_USE_NOTIFICATION_ID)
         MorganiteLog.d(Morganite.TAG, "Starting CustomHttpServer")
         // Tor is started eagerly by the settings collector in init (initial
         // emission of the settings flow) and restarted on demand by ensureTorReady.
         // stop() tears it down, so a restart from the UI brings it back here: the
         // onion service has no request that would restart it on demand.
-        val settings = settingsManager.settings.value
+        val settings = settingsStore.settings.value
         if (settings.needsTor) TorManager.start(settings.exposesOnion)
         updateClients()
         // Always build a fresh engine: a CIO engine that was stopped does not bind
@@ -272,7 +276,7 @@ class CustomHttpServer(
 
     fun dismissPortInUseError() {
         portInUse.value = false
-        cancelPortInUseNotification(CACHE_PORT_IN_USE_NOTIFICATION_ID)
+        portInUseNotifier.cancel(CACHE_PORT_IN_USE_NOTIFICATION_ID)
     }
 
     /**
@@ -287,7 +291,7 @@ class CustomHttpServer(
             torStartMutex.withLock {
                 if (TorManager.state.value is TorManager.State.Running) return@withLock
                 // start() is a no-op while Tor is already starting; it retries after an error.
-                TorManager.start(settingsManager.settings.value.exposesOnion)
+                TorManager.start(settingsStore.settings.value.exposesOnion)
                 // Stop waiting on an error too: the request then fails fast instead
                 // of sitting out the whole timeout.
                 val outcome = withTimeoutOrNull(torBootstrapTimeoutMs) {
@@ -349,7 +353,7 @@ class CustomHttpServer(
         MorganiteLog.d(Morganite.TAG, "Fetching author servers for $pubkey")
         // The relay websocket is routed through Tor when the setting is on, so make
         // sure Tor is up first.
-        val needsTor = settingsManager.settings.value.useTor
+        val needsTor = settingsStore.settings.value.useTor
         activeAuthorLookups.incrementAndGet()
         try {
             if (needsTor) ensureTorReady()
@@ -387,10 +391,10 @@ class CustomHttpServer(
         extension: String,
     ): Boolean {
         val url = buildUrl(server, hash, extension)
-        val useTor = url.contains(".onion") || settingsManager.settings.value.useTorForAllUrls
+        val useTor = url.contains(".onion") || settingsStore.settings.value.useTorForAllUrls
         MorganiteLog.d(Morganite.TAG, "Attempting to fetch and save from $url (Use Tor: $useTor)")
 
-        val needsTor = settingsManager.settings.value.useTor && useTor
+        val needsTor = settingsStore.settings.value.useTor && useTor
         return fetchWithRetry(url, needsTor, useTor) { client ->
             fetchAndSave(client, url, hash)
         }
@@ -457,7 +461,7 @@ class CustomHttpServer(
     private fun startBackgroundCacheFill(client: OkHttpClient, url: String, hash: String) {
         if (!backgroundCacheFills.add(hash)) return
         MorganiteLog.d(Morganite.TAG, "Fetching $hash in the background to fill the cache")
-        Morganite.instance.scope.launch {
+        scope.launch {
             try {
                 if (!fetchAndSave(client, url, hash)) {
                     MorganiteLog.d(Morganite.TAG, "Background cache fill failed for $hash")
@@ -543,10 +547,10 @@ class CustomHttpServer(
         call: ApplicationCall,
     ): Boolean {
         val url = buildUrl(server, hash, extension)
-        val useTor = url.contains(".onion") || settingsManager.settings.value.useTorForAllUrls
+        val useTor = url.contains(".onion") || settingsStore.settings.value.useTorForAllUrls
         MorganiteLog.d(Morganite.TAG, "Attempting to fetch and stream from $url (Use Tor: $useTor)")
 
-        val needsTor = settingsManager.settings.value.useTor && useTor
+        val needsTor = settingsStore.settings.value.useTor && useTor
         return fetchWithRetry(url, needsTor, useTor) { client ->
             streamFromServer(client, url, hash, call)
         }
@@ -671,8 +675,8 @@ class CustomHttpServer(
      *   header can be missing or wrong).
      */
     internal suspend fun downloadToTemp(url: String, maxBytes: Long, expectedSize: Long? = null): DownloadedBlob? {
-        val useTor = url.contains(".onion") || settingsManager.settings.value.useTorForAllUrls
-        val needsTor = settingsManager.settings.value.useTor && useTor
+        val useTor = url.contains(".onion") || settingsStore.settings.value.useTorForAllUrls
+        val needsTor = settingsStore.settings.value.useTor && useTor
         MorganiteLog.d(Morganite.TAG, "Downloading $url (Use Tor: $useTor)")
 
         var attempt = 1

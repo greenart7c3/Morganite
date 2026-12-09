@@ -62,7 +62,9 @@ class ArchitectureTest {
                     (
                         file.packagee?.name == "com.greenart7c3.morganite" &&
                             unimportedMorganiteExtension.containsMatchIn(
-                                file.text.lines().filterNot { it.startsWith("import ") }.joinToString("\n"),
+                                file.text.lines()
+                                    .filterNot { it.startsWith("import ") || it.startsWith("package ") }
+                                    .joinToString("\n"),
                             )
                         )
             }
@@ -138,23 +140,10 @@ class ArchitectureTest {
 
         val unimportedMorganiteExtension = Regex("""(?<![\w-])morganite(?![\w-])""")
 
-        val databaseInUi = setOf(
-            "ui/files/FilesScreen.kt",
-            "ui/logs/LogsScreen.kt",
-        )
+        val databaseInUi = emptySet<String>()
 
         val containerAccessUsers = setOf(
-            "CustomHttpServer.kt",
             "MainActivity.kt",
-            "ServerUtils.kt",
-            "logs/MorganiteLog.kt",
-            "tor/TorManager.kt",
-            "ui/common/MorganiteComponents.kt",
-            "ui/files/BlobPreviews.kt",
-            "ui/files/FilesScreen.kt",
-            "ui/home/HomeScreen.kt",
-            "ui/logs/LogsScreen.kt",
-            "ui/settings/SettingsScreen.kt",
         )
     }
 }

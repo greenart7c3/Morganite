@@ -88,91 +88,28 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.greenart7c3.morganite.Morganite
 import com.greenart7c3.morganite.R
-import com.greenart7c3.morganite.SERVER_PORT
-import com.greenart7c3.morganite.blossom.UploadEntity
+import com.greenart7c3.morganite.data.BlobRepository
+import com.greenart7c3.morganite.data.BlobSource
+import com.greenart7c3.morganite.data.BrowsedBlob
+import com.greenart7c3.morganite.ui.LocalBlobRepository
 import com.greenart7c3.morganite.ui.common.CopyIconButton
 import com.greenart7c3.morganite.ui.common.SectionCard
 import com.greenart7c3.morganite.ui.common.copyToClipboard
 import com.greenart7c3.morganite.ui.common.formatShortPubkey
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
 
-/** Which store a blob is in. */
-enum class BlobSource { UPLOADS, CACHE }
-
-/** Filter chip selection on the Files screen. */
 private enum class FileTypeFilter { ALL, IMAGES, VIDEO, AUDIO, OTHER }
 
-/** Sort order on the Files screen. */
 private enum class FileSortOrder { NEWEST, LARGEST }
-
-/** One file shown in the browser. */
-data class BrowsedBlob(
-    val hash: String,
-    val file: File,
-    val size: Long,
-    /** Upload time for uploads, last access for cached blobs (epoch millis). */
-    val timestamp: Long,
-    /** The type recorded at upload time; null for cached blobs, which are sniffed. */
-    val recordedType: String?,
-    val owners: List<String>,
-    val source: BlobSource,
-)
 
 private const val THUMBNAIL_PX = 320
 private const val PREVIEW_PX = 1440
-
-private fun uploadsFlow(): Flow<List<BrowsedBlob>> {
-    val app = Morganite.instance
-    // The size changes whenever a file is stored or removed; the rows whenever an
-    // owner is. Either one re-lists the directory.
-    return combine(app.blossomDatabase.uploadDao().observeAll(), app.uploadStore.size) { rows, _ -> rows }
-        .map { rows ->
-            val byHash: Map<String, List<UploadEntity>> = rows.groupBy { it.sha256 }
-            app.uploadStore.list().map { stored ->
-                val owners = byHash[stored.hash].orEmpty()
-                BrowsedBlob(
-                    hash = stored.hash,
-                    file = stored.file,
-                    size = stored.size,
-                    timestamp = owners.minOfOrNull { it.uploaded }?.let { it * 1000 } ?: stored.lastModified,
-                    recordedType = owners.firstOrNull()?.type,
-                    owners = owners.map { it.pubkey },
-                    source = BlobSource.UPLOADS,
-                )
-            }.sortedByDescending { it.timestamp }
-        }
-        .flowOn(Dispatchers.IO)
-}
-
-private fun cacheFlow(): Flow<List<BrowsedBlob>> {
-    val store = Morganite.instance.httpServer.fileStore
-    return store.size
-        .map {
-            store.list().map { stored ->
-                BrowsedBlob(
-                    hash = stored.hash,
-                    file = stored.file,
-                    size = stored.size,
-                    timestamp = stored.lastModified,
-                    recordedType = null,
-                    owners = emptyList(),
-                    source = BlobSource.CACHE,
-                )
-            }
-        }
-        .flowOn(Dispatchers.IO)
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -188,8 +125,9 @@ fun FilesScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showSortMenu by remember { mutableStateOf(false) }
 
-    val uploads by remember { uploadsFlow() }.collectAsStateWithLifecycle(initialValue = null)
-    val cache by remember { cacheFlow() }.collectAsStateWithLifecycle(initialValue = null)
+    val blobRepository = LocalBlobRepository.current
+    val uploads by remember(blobRepository) { blobRepository.observeUploads() }.collectAsStateWithLifecycle(initialValue = null)
+    val cache by remember(blobRepository) { blobRepository.observeCache() }.collectAsStateWithLifecycle(initialValue = null)
 
     val activeBlobs = if (tab == BlobSource.UPLOADS) uploads else cache
     val resolvedMimes = remember { mutableStateMapOf<String, String>() }
@@ -204,7 +142,7 @@ fun FilesScreen(
             if (cached != null) {
                 resolvedMimes[blob.hash] = cached
             } else {
-                resolvedMimes[blob.hash] = BlobPreviews.mimeType(blob.hash, blob.file, null)
+                resolvedMimes[blob.hash] = BlobPreviews.mimeType(blob.hash, blob.file, null, blobRepository::detectMimeType)
             }
         }
     }
@@ -527,8 +465,11 @@ private fun BlobCell(blob: BrowsedBlob, onClick: () -> Unit) {
 
 @Composable
 private fun rememberMimeType(blob: BrowsedBlob): String? {
+    val blobRepository = LocalBlobRepository.current
     val mimeType by produceState(blob.recordedType ?: BlobPreviews.cachedMimeType(blob.hash), blob.hash, blob.recordedType) {
-        if (value == null) value = BlobPreviews.mimeType(blob.hash, blob.file, blob.recordedType)
+        if (value == null) {
+            value = BlobPreviews.mimeType(blob.hash, blob.file, blob.recordedType, blobRepository::detectMimeType)
+        }
     }
     return mimeType
 }
@@ -662,14 +603,12 @@ private fun BlobDetailDialog(blob: BrowsedBlob, onDismiss: () -> Unit) {
     val mimeType = rememberMimeType(blob)
     val kind = kindOf(mimeType)
     var confirmDelete by remember { mutableStateOf(false) }
-    val url = remember(blob.hash, mimeType) {
-        when (blob.source) {
-            BlobSource.UPLOADS -> mimeType?.let { Morganite.instance.blossomServer.urlFor(blob.hash, it) }
-            BlobSource.CACHE -> "http://localhost:$SERVER_PORT/${blob.hash}"
-        }
+    val blobRepository = LocalBlobRepository.current
+    val url = remember(blobRepository, blob, mimeType) {
+        blobRepository.urlFor(blob, mimeType)
     }
-    val reportCount by remember(blob.hash) {
-        Morganite.instance.blossomDatabase.uploadDao().observeReportCount(blob.hash)
+    val reportCount by remember(blobRepository, blob.hash) {
+        blobRepository.observeReportCount(blob.hash)
     }.collectAsStateWithLifecycle(initialValue = 0)
 
     Dialog(
@@ -895,7 +834,7 @@ private fun BlobDetailDialog(blob: BrowsedBlob, onDismiss: () -> Unit) {
                     onClick = {
                         confirmDelete = false
                         scope.launch {
-                            withContext(Dispatchers.IO) { deleteBlob(blob) }
+                            withContext(Dispatchers.IO) { deleteBlob(blobRepository, blob) }
                             onDismiss()
                         }
                     },
@@ -1023,16 +962,8 @@ private fun VideoPreview(file: File) {
     )
 }
 
-private suspend fun deleteBlob(blob: BrowsedBlob) {
-    val app = Morganite.instance
-    when (blob.source) {
-        BlobSource.UPLOADS -> {
-            // Rows first: a listing never names a blob whose file is already gone.
-            app.blossomDatabase.uploadDao().deleteBlob(blob.hash)
-            app.uploadStore.delete(blob.hash)
-        }
-        BlobSource.CACHE -> app.httpServer.fileStore.delete(blob.hash)
-    }
+private suspend fun deleteBlob(blobRepository: BlobRepository, blob: BrowsedBlob) {
+    blobRepository.deleteBlob(blob)
     BlobPreviews.forget(blob.hash)
 }
 

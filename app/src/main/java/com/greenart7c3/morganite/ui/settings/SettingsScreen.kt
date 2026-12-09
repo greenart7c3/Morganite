@@ -48,13 +48,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.greenart7c3.morganite.Morganite
 import com.greenart7c3.morganite.R
 import com.greenart7c3.morganite.blossom.BLOSSOM_SERVER_PORT
 import com.greenart7c3.morganite.blossom.normalizePubkeyHex
+import com.greenart7c3.morganite.data.SettingsStore
 import com.greenart7c3.morganite.localIpv4Address
 import com.greenart7c3.morganite.models.Settings
 import com.greenart7c3.morganite.tor.TorManager
+import com.greenart7c3.morganite.ui.LocalServerController
+import com.greenart7c3.morganite.ui.LocalSettingsStore
 import com.greenart7c3.morganite.ui.common.CopyIconButton
 import com.greenart7c3.morganite.ui.common.SectionCard
 import com.greenart7c3.morganite.ui.common.StatusPill
@@ -65,9 +67,11 @@ import com.greenart7c3.morganite.ui.theme.LocalMorganiteColors
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier) {
-    val settings by Morganite.instance.settingsManager.settings.collectAsStateWithLifecycle()
-    val blossomRunning by Morganite.instance.blossomServer.isRunning.collectAsStateWithLifecycle()
-    val torState by TorManager.state.collectAsStateWithLifecycle()
+    val settingsStore = LocalSettingsStore.current
+    val serverController = LocalServerController.current
+    val settings by settingsStore.settings.collectAsStateWithLifecycle()
+    val blossomRunning by serverController.blossomRunning.collectAsStateWithLifecycle()
+    val torState by serverController.torState.collectAsStateWithLifecycle()
 
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
@@ -93,11 +97,13 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             BlossomSettingsCard(
                 settings = settings,
                 isRunning = blossomRunning,
+                settingsStore = settingsStore,
             )
 
             TorSettingsCard(
                 settings = settings,
                 torState = torState,
+                settingsStore = settingsStore,
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -110,6 +116,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 private fun BlossomSettingsCard(
     settings: Settings,
     isRunning: Boolean,
+    settingsStore: SettingsStore,
 ) {
     val context = LocalContext.current
     val extended = LocalMorganiteColors.current
@@ -144,7 +151,7 @@ private fun BlossomSettingsCard(
             title = stringResource(R.string.blossom_enabled),
             subtitle = portSubtitle,
             checked = settings.blossomEnabled,
-            onCheckedChange = { Morganite.instance.settingsManager.updateBlossomEnabled(it) },
+            onCheckedChange = { settingsStore.updateBlossomEnabled(it) },
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -185,7 +192,7 @@ private fun BlossomSettingsCard(
                     if (normalized == null) {
                         invalidPubkey = true
                     } else {
-                        Morganite.instance.settingsManager.addAllowedPubkey(normalized)
+                        settingsStore.addAllowedPubkey(normalized)
                         pubkeyInput = ""
                     }
                 },
@@ -248,7 +255,7 @@ private fun BlossomSettingsCard(
                     PubkeyChip(
                         pubkey = pubkey,
                         onCopy = { copyToClipboard(context, pubkey) },
-                        onRemove = { Morganite.instance.settingsManager.removeAllowedPubkey(pubkey) },
+                        onRemove = { settingsStore.removeAllowedPubkey(pubkey) },
                     )
                 }
             }
@@ -261,7 +268,7 @@ private fun BlossomSettingsCard(
             value = publicUrl,
             onValueChange = {
                 publicUrl = it
-                Morganite.instance.settingsManager.updatePublicBaseUrl(it)
+                settingsStore.updatePublicBaseUrl(it)
             },
             label = { Text(stringResource(R.string.blossom_public_url)) },
             placeholder = { Text(stringResource(R.string.blossom_public_url_hint)) },
@@ -315,6 +322,7 @@ private fun PubkeyChip(
 private fun TorSettingsCard(
     settings: Settings,
     torState: TorManager.State,
+    settingsStore: SettingsStore,
 ) {
     val extended = LocalMorganiteColors.current
 
@@ -379,7 +387,7 @@ private fun TorSettingsCard(
             title = stringResource(R.string.use_tor),
             subtitle = stringResource(R.string.use_tor_subtitle),
             checked = settings.useTor,
-            onCheckedChange = { Morganite.instance.settingsManager.updateUseTor(it) },
+            onCheckedChange = { settingsStore.updateUseTor(it) },
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -389,7 +397,7 @@ private fun TorSettingsCard(
             subtitle = stringResource(R.string.use_tor_for_all_urls_subtitle),
             checked = settings.useTorForAllUrls,
             enabled = settings.useTor,
-            onCheckedChange = { Morganite.instance.settingsManager.updateUseTorForAllUrls(it) },
+            onCheckedChange = { settingsStore.updateUseTorForAllUrls(it) },
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -399,7 +407,7 @@ private fun TorSettingsCard(
             subtitle = stringResource(R.string.expose_blossom_via_tor_subtitle),
             checked = settings.exposeViaTor,
             enabled = settings.blossomEnabled,
-            onCheckedChange = { Morganite.instance.settingsManager.updateExposeViaTor(it) },
+            onCheckedChange = { settingsStore.updateExposeViaTor(it) },
         )
 
         if (settings.exposesOnion) {

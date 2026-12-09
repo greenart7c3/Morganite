@@ -10,7 +10,6 @@
     <ID>CyclomaticComplexMethod:CustomHttpServer.kt:CustomHttpServer$private suspend fun streamFromServer: Boolean</ID>
     <ID>CyclomaticComplexMethod:FilesScreen.kt:@Composable private fun BlobThumbnail</ID>
     <ID>CyclomaticComplexMethod:FilesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FilesScreen</ID>
-    <ID>CyclomaticComplexMethod:FilesScreen.kt:@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable private fun BlobDetailDialog</ID>
     <ID>CyclomaticComplexMethod:HomeScreen.kt:@Composable private fun ServicesHeroCard</ID>
     <ID>CyclomaticComplexMethod:LogsScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun LogsScreen</ID>
     <ID>CyclomaticComplexMethod:ServerUtils.kt:private fun isNonPublicIpv4: Boolean</ID>
@@ -353,25 +352,9 @@
     <ID>NoComments:FilesScreen.kt:A fitted preview takes the picture's own shape instead of a fixed box.</ID>
     <ID>NoComments:FilesScreen.kt:A short label for a MIME type, such as "PNG" or "MP4".</ID>
     <ID>NoComments:FilesScreen.kt:Details Card</ID>
-    <ID>NoComments:FilesScreen.kt:Filter chip selection on the Files screen.</ID>
-    <ID>NoComments:FilesScreen.kt:One file shown in the browser.</ID>
     <ID>NoComments:FilesScreen.kt:Quick Actions Row</ID>
     <ID>NoComments:FilesScreen.kt:Resolve MIME types for blobs without a recorded type when filtering or searching.</ID>
-    <ID>NoComments:FilesScreen.kt:Rows first: a listing never names a blob whose file is already gone.</ID>
     <ID>NoComments:FilesScreen.kt:Show the first frame instead of a black box until play is pressed.</ID>
-    <ID>NoComments:FilesScreen.kt:Sort order on the Files screen.</ID>
-    <ID>NoComments:FilesScreen.kt:The size changes whenever a file is stored or removed; the rows whenever an</ID>
-    <ID>NoComments:FilesScreen.kt:The type recorded at upload time; null for cached blobs, which are sniffed.</ID>
-    <ID>NoComments:FilesScreen.kt:Upload time for uploads, last access for cached blobs (epoch millis).</ID>
-    <ID>NoComments:FilesScreen.kt:Which store a blob is in.</ID>
-    <ID>NoComments:FilesScreen.kt:owner is. Either one re-lists the directory.</ID>
-    <ID>NoComments:LogCleanupWorker.kt:Periodically deletes log entries older than [LOG_RETENTION_MS] (1 week).</ID>
-    <ID>NoComments:Morganite.kt:Last [LOG_VIEWER_LIMIT] formatted log lines from the local database, oldest first.</ID>
-    <ID>NoComments:Morganite.kt:Last [LOG_VIEWER_LIMIT] log entries from the local database, oldest first so</ID>
-    <ID>NoComments:Morganite.kt:Toggling the Blossom server in the UI starts/stops it without touching</ID>
-    <ID>NoComments:Morganite.kt:above, and the cache may not be up yet at that point.</ID>
-    <ID>NoComments:Morganite.kt:the cache. The first emission is skipped: app startup already decided</ID>
-    <ID>NoComments:MorganiteLog.kt:Logging entry point for the app. Persists every log line to the local Room</ID>
     <ID>NoComments:PrivateAddressGuardTest.kt:...the guarded one refuses.</ID>
     <ID>NoComments:PrivateAddressGuardTest.kt:Answers every request with "ok", or with a redirect to [target] when set.</ID>
     <ID>NoComments:PrivateAddressGuardTest.kt:Both servers are on loopback, so this blocks on the first hop; it does not</ID>
@@ -398,7 +381,6 @@
     <ID>NoComments:ServerUtils.kt:Notification channel shared by both servers' port-in-use errors.</ID>
     <ID>NoComments:ServerUtils.kt:Notification identifiers for the port-in-use errors, one per server.</ID>
     <ID>NoComments:ServerUtils.kt:OkHttp network interceptor that refuses to talk to [isNonPublic] addresses. As a</ID>
-    <ID>NoComments:ServerUtils.kt:The servers can also be started from the background (app startup revives them</ID>
     <ID>NoComments:ServerUtils.kt:True for addresses a server-side fetch must not reach (BUD-04 security</ID>
     <ID>NoComments:ServerUtils.kt:True when this failure (or any of its causes) is a timeout. OkHttp surfaces its</ID>
     <ID>NoComments:ServerUtils.kt:fc00::/7 unique local addresses.</ID>

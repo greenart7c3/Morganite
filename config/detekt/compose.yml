@@ -12,7 +12,7 @@ Compose:
     active: true
   CompositionLocalAllowlist:
     active: true
-    allowedCompositionLocals: LocalMorganiteColors
+    allowedCompositionLocals: LocalMorganiteColors,LocalSettingsStore,LocalLogRepository,LocalServerController,LocalBlobRepository
   CompositionLocalNaming:
     active: true
   ContentEmitterReturningValues:
