@@ -15,4 +15,7 @@ interface LogDao {
 
     @Query("DELETE FROM logs WHERE timestamp < :cutoff")
     suspend fun deleteOlderThan(cutoff: Long)
+
+    @Query("DELETE FROM logs")
+    suspend fun deleteAll()
 }

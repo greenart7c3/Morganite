@@ -1,58 +1,143 @@
 package com.greenart7c3.morganite.ui.theme
 
-import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+
+@Immutable
+data class MorganiteExtendedColors(
+    val statusActive: Color,
+    val statusActiveContainer: Color,
+    val statusTor: Color,
+    val statusTorContainer: Color,
+    val statusWarning: Color,
+    val statusWarningContainer: Color,
+    val uploadsBar: Color,
+    val cacheBar: Color,
+    val terminalBackground: Color,
+    val logInfo: Color,
+    val logDebug: Color,
+    val logWarn: Color,
+    val logError: Color,
+)
+
+private val DarkExtendedColors = MorganiteExtendedColors(
+    statusActive = StatusActiveDark,
+    statusActiveContainer = StatusActiveContainerDark,
+    statusTor = MorganiteVioletDark,
+    statusTorContainer = MorganiteVioletContainerDark,
+    statusWarning = StatusWarningDark,
+    statusWarningContainer = StatusWarningContainerDark,
+    uploadsBar = MorganiteRoseDark,
+    cacheBar = MorganitePeachDark,
+    terminalBackground = MorganiteSurfaceContainerLowestDark,
+    logInfo = LogInfoDark,
+    logDebug = LogDebugDark,
+    logWarn = StatusWarningDark,
+    logError = MorganiteErrorDark,
+)
+
+private val LightExtendedColors = MorganiteExtendedColors(
+    statusActive = StatusActiveLight,
+    statusActiveContainer = StatusActiveContainerLight,
+    statusTor = MorganiteVioletLight,
+    statusTorContainer = MorganiteVioletContainerLight,
+    statusWarning = StatusWarningLight,
+    statusWarningContainer = StatusWarningContainerLight,
+    uploadsBar = MorganiteRoseLight,
+    cacheBar = Color(0xFFE89B72),
+    terminalBackground = MorganiteSurfaceContainerLowLight,
+    logInfo = LogInfoLight,
+    logDebug = LogDebugLight,
+    logWarn = StatusWarningLight,
+    logError = MorganiteErrorLight,
+)
+
+val LocalMorganiteColors = staticCompositionLocalOf { DarkExtendedColors }
 
 private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+    primary = MorganiteRoseDark,
+    onPrimary = MorganiteOnRoseDark,
+    primaryContainer = MorganiteRoseContainerDark,
+    onPrimaryContainer = MorganiteOnRoseContainerDark,
+    secondary = MorganitePeachDark,
+    onSecondary = MorganiteOnPeachDark,
+    secondaryContainer = MorganitePeachContainerDark,
+    onSecondaryContainer = MorganiteOnPeachContainerDark,
+    tertiary = MorganiteVioletDark,
+    onTertiary = MorganiteOnVioletDark,
+    tertiaryContainer = MorganiteVioletContainerDark,
+    onTertiaryContainer = MorganiteOnVioletContainerDark,
+    background = MorganiteBackgroundDark,
+    onBackground = MorganiteOnSurfaceDark,
+    surface = MorganiteSurfaceDark,
+    onSurface = MorganiteOnSurfaceDark,
+    surfaceVariant = MorganiteSurfaceContainerHighDark,
+    onSurfaceVariant = MorganiteOnSurfaceVariantDark,
+    surfaceContainerLowest = MorganiteSurfaceContainerLowestDark,
+    surfaceContainerLow = MorganiteSurfaceContainerLowDark,
+    surfaceContainer = MorganiteSurfaceContainerDark,
+    surfaceContainerHigh = MorganiteSurfaceContainerHighDark,
+    surfaceContainerHighest = MorganiteSurfaceContainerHighestDark,
+    outline = MorganiteOutlineDark,
+    outlineVariant = MorganiteOutlineVariantDark,
+    error = MorganiteErrorDark,
+    onError = MorganiteOnErrorDark,
+    errorContainer = MorganiteErrorContainerDark,
+    onErrorContainer = MorganiteOnErrorContainerDark,
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
+    primary = MorganiteRoseLight,
+    onPrimary = MorganiteOnRoseLight,
+    primaryContainer = MorganiteRoseContainerLight,
+    onPrimaryContainer = MorganiteOnRoseContainerLight,
+    secondary = MorganitePeachLight,
+    onSecondary = MorganiteOnPeachLight,
+    secondaryContainer = MorganitePeachContainerLight,
+    onSecondaryContainer = MorganiteOnPeachContainerLight,
+    tertiary = MorganiteVioletLight,
+    onTertiary = MorganiteOnVioletLight,
+    tertiaryContainer = MorganiteVioletContainerLight,
+    onTertiaryContainer = MorganiteOnVioletContainerLight,
+    background = MorganiteBackgroundLight,
+    onBackground = MorganiteOnSurfaceLight,
+    surface = MorganiteSurfaceLight,
+    onSurface = MorganiteOnSurfaceLight,
+    surfaceVariant = MorganiteSurfaceContainerHighLight,
+    onSurfaceVariant = MorganiteOnSurfaceVariantLight,
+    surfaceContainerLowest = MorganiteSurfaceContainerLowestLight,
+    surfaceContainerLow = MorganiteSurfaceContainerLowLight,
+    surfaceContainer = MorganiteSurfaceContainerLight,
+    surfaceContainerHigh = MorganiteSurfaceContainerHighLight,
+    surfaceContainerHighest = MorganiteSurfaceContainerHighestLight,
+    outline = MorganiteOutlineLight,
+    outlineVariant = MorganiteOutlineVariantLight,
+    error = MorganiteErrorLight,
+    onError = MorganiteOnErrorLight,
+    errorContainer = MorganiteErrorContainerLight,
+    onErrorContainer = MorganiteOnErrorContainerLight,
 )
 
 @Composable
 fun MorganiteTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
+    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
 
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+    CompositionLocalProvider(LocalMorganiteColors provides extendedColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content,
+        )
     }
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
 }

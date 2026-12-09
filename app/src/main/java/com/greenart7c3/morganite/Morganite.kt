@@ -43,14 +43,25 @@ class Morganite : Application() {
     private val timeFormat = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
 
     /**
-     * Last [LOG_VIEWER_LIMIT] log lines from the local database, oldest first so
-     * the UI can auto-scroll to the most recent entry.
+     * Last [LOG_VIEWER_LIMIT] log entries from the local database, oldest first so
+     * the UI can auto-scroll to the most recent entry and filter by log level.
      */
-    val logs: StateFlow<List<String>> by lazy {
+    val logEntries: StateFlow<List<LogEntry>> by lazy {
         logDatabase.logDao().recent(LOG_VIEWER_LIMIT).map { entries ->
-            entries.asReversed().map { it.format() }
+            entries.asReversed()
         }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyList())
     }
+
+    /**
+     * Last [LOG_VIEWER_LIMIT] formatted log lines from the local database, oldest first.
+     */
+    val logs: StateFlow<List<String>> by lazy {
+        logEntries.map { entries ->
+            entries.map { it.format() }
+        }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }
+
+    fun formatLogEntry(entry: LogEntry): String = entry.format()
 
     override fun onCreate() {
         super.onCreate()
