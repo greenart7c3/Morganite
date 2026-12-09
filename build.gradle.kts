@@ -1,5 +1,7 @@
 import dev.detekt.gradle.Detekt
 import dev.detekt.gradle.DetektCreateBaselineTask
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
+import kotlinx.kover.gradle.plugin.dsl.KoverReportFiltersConfig
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
@@ -8,6 +10,7 @@ plugins {
     alias(libs.plugins.gradle.ktlint) apply false
     alias(libs.plugins.detekt) apply false
     alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.kover)
 }
 
 fun gitHooksDir(root: File): File? {
@@ -45,6 +48,7 @@ val unusedCodeTool: Configuration = configurations.create("unusedCodeTool")
 
 dependencies {
     unusedCodeTool(project(":unused-code"))
+    kover(project(":app"))
 }
 
 val unusedCodeModules = listOf("app", "tools/architecture-tests", "tools/unused-code", "tools/detekt-rules")
@@ -197,6 +201,57 @@ subprojects {
     tasks.withType<KotlinCompile>().configureEach {
         compilerOptions {
             allWarningsAsErrors.set(true)
+        }
+    }
+}
+
+val koverRequested = gradle.startParameter.taskNames.any { it.contains("kover", ignoreCase = true) } ||
+    providers.gradleProperty("enableKover").map { it.toBoolean() }.getOrElse(false)
+
+fun KoverReportFiltersConfig.excludeGeneratedCode() {
+    excludes {
+        androidGeneratedClasses()
+        classes(
+            "*_Impl",
+            "*_Impl\$*",
+            "*BuildConfig*",
+            "*ComposableSingletons*",
+            "*Preview*",
+        )
+    }
+}
+
+subprojects {
+    pluginManager.withPlugin("org.jetbrains.kotlinx.kover") {
+        extensions.configure<KoverProjectExtension> {
+            if (!koverRequested) {
+                currentProject {
+                    instrumentation {
+                        disabledForAll = true
+                    }
+                }
+            }
+            reports {
+                filters {
+                    excludeGeneratedCode()
+                }
+            }
+        }
+    }
+}
+
+kover {
+    reports {
+        filters {
+            excludeGeneratedCode()
+        }
+        total {
+            html {
+                onCheck = false
+            }
+            xml {
+                onCheck = false
+            }
         }
     }
 }

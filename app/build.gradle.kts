@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.gradle.ktlint)
     alias(libs.plugins.detekt)
+    alias(libs.plugins.kover)
     alias(libs.plugins.ksp)
 }
 
@@ -151,4 +152,16 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.work.runtime.ktx)
+}
+
+kover {
+    reports {
+        total {
+            verify {
+                rule {
+                    minBound(5)
+                }
+            }
+        }
+    }
 }
