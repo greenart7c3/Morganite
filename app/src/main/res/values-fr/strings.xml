@@ -5,15 +5,12 @@
     <string name="app_name_release">Morganite</string>
     <string name="stop">Arrêter</string>
     <string name="start">Démarrer</string>
-    <string name="storage_used_mb">Stockage utilisé : %1$s Mo</string>
     <string name="use_tor">Utiliser Tor</string>
     <string name="use_tor_for_all_urls">Utiliser Tor pour toutes les URL</string>
     <string name="expose_blossom_via_tor">Exposer le serveur Blossom via Tor</string>
-    <string name="onion_address">Adresse onion : %1$s</string>
     <string name="tor_starting">Démarrage de Tor…</string>
     <string name="tor_off">Tor est arrêté</string>
     <string name="tor_error">Erreur Tor : %1$s</string>
-    <string name="clear_storage">Vider le stockage</string>
     <string name="clear_storage_confirmation_title">Vider le stockage ?</string>
     <string name="clear_storage_confirmation_message">Cela supprimera tous les blobs enregistrés. Cette action est irréversible.</string>
     <string name="confirm">Confirmer</string>
@@ -25,7 +22,6 @@
     <string name="blossom_enabled">Servir les téléversements depuis cet appareil</string>
     <string name="blossom_port">Port %1$d</string>
     <string name="blossom_address">En écoute sur %1$s</string>
-    <string name="blossom_uploads_used">Téléversements : %1$s Mo</string>
     <string name="blossom_allowed_pubkeys">Clés publiques autorisées</string>
     <string name="blossom_add_pubkey">Clé publique npub ou hex</string>
     <string name="blossom_invalid_pubkey">Clé publique npub ou hex invalide</string>
@@ -40,6 +36,7 @@
     <string name="files_tab_cache">Cache</string>
     <plurals name="files_summary">
         <item quantity="one">%1$d fichier, %2$s</item>
+        <item quantity="many">%1$d fichiers, %2$s</item>
         <item quantity="other">%1$d fichiers, %2$s</item>
     </plurals>
     <string name="files_empty_uploads">Rien n\'a encore été téléversé sur le serveur Blossom.</string>

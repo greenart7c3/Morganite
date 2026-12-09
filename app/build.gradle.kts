@@ -1,11 +1,12 @@
 import java.io.FileInputStream
 import java.util.Properties
-import kotlin.apply
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.gradle.ktlint) version (libs.versions.ktlint)
+    alias(libs.plugins.gradle.ktlint)
+    alias(libs.plugins.detekt)
+    alias(libs.plugins.kover)
     alias(libs.plugins.ksp)
 }
 
@@ -23,6 +24,18 @@ android {
         versionName = "0.0.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    lint {
+        warningsAsErrors = true
+        abortOnError = true
+        disable += listOf(
+            "LocalContextGetResourceValueCall",
+            "AndroidGradlePluginVersion",
+            "GradleDependency",
+            "NewerVersionAvailable",
+            "OldTargetApi",
+        )
     }
 
     if (System.getenv("SIGN_RELEASE") != null) {
@@ -90,9 +103,30 @@ android {
     }
 }
 
+fun detektVariantClasspath(detektTaskName: String): List<Any>? {
+    val variant = detektTaskName.removePrefix("detekt").removePrefix("Baseline")
+    val kotlinCompile = "compile${variant}Kotlin"
+    val javaCompile = "compile${variant}JavaWithJavac"
+    if (kotlinCompile !in tasks.names || javaCompile !in tasks.names) return null
+    val kotlin = tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>(kotlinCompile)
+    return listOf(
+        kotlin.map { it.libraries },
+        tasks.named<JavaCompile>(javaCompile).flatMap { it.destinationDirectory },
+    )
+}
+
+tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
+    detektVariantClasspath(name)?.let { classpath.setFrom(it) }
+}
+tasks.withType<dev.detekt.gradle.DetektCreateBaselineTask>().configureEach {
+    detektVariantClasspath(name)?.let { classpath.setFrom(it) }
+}
+
 dependencies {
+    detektPlugins(libs.detekt.compose.rules)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -100,6 +134,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
@@ -118,4 +153,16 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.work.runtime.ktx)
+}
+
+kover {
+    reports {
+        total {
+            verify {
+                rule {
+                    minBound(8)
+                }
+            }
+        }
+    }
 }

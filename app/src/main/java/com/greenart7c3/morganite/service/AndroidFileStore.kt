@@ -3,7 +3,6 @@ package com.greenart7c3.morganite.service
 import android.content.Context
 import com.greenart7c3.morganite.Morganite
 import com.greenart7c3.morganite.logs.MorganiteLog
-import com.vitorpamplona.quartz.utils.sha256.pool
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,17 +13,10 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 class AndroidFileStore(
-    context: Context
+    context: Context,
 ) : FileStore {
-
     private val blobDir = File(context.filesDir, "blobs")
-
-    // Guards writes/deletes and the tracked size so concurrent downloads
-    // don't race each other or the pruner.
     private val lock = Any()
-
-    // Detecting a MIME type happens on every served blob and constructing a Tika
-    // instance loads the whole MIME-type registry, so build it once.
     private val tika = Tika()
 
     private val _size = MutableStateFlow(0L)
@@ -32,9 +24,6 @@ class AndroidFileStore(
 
     init {
         blobDir.mkdirs()
-        // The directory is scanned once here; afterwards the size is maintained
-        // incrementally so saving a blob no longer stats every cached file
-        // (previously two full scans per download: pruneIfNeeded + updateSize).
         _size.value = blobDir.listFiles()?.sumOf { it.length() } ?: 0L
     }
 
@@ -45,25 +34,6 @@ class AndroidFileStore(
             return file
         }
         return null
-    }
-
-    override fun saveBlob(
-        bytes: ByteArray,
-    ): String {
-        val hash = sha256(bytes)
-        val file = File(blobDir, hash)
-
-        synchronized(lock) {
-            if (!file.exists()) {
-                file.writeBytes(bytes)
-                _size.value += bytes.size
-                pruneIfNeeded()
-            } else {
-                file.setLastModified(System.currentTimeMillis())
-            }
-        }
-
-        return hash
     }
 
     override fun moveFile(tempFile: File, hash: String) {
@@ -78,30 +48,21 @@ class AndroidFileStore(
                     StandardCopyOption.REPLACE_EXISTING,
                 )
                 _size.value += incomingSize - replacedSize
-                pruneIfNeeded()
+                pruneIfNeededLocked()
             }
         } catch (e: IOException) {
-            // Fallback: If move fails, ensure we clean up the temp file
             if (tempFile.exists()) tempFile.delete()
             throw e
         }
     }
 
-    private fun sha256(bytes: ByteArray): String {
-        val digest = pool.hash(bytes)
-        return digest.joinToString("") { "%02x".format(it) }
-    }
-
-    override fun detectMimeType(file: File): String {
-        // Tika's XML/HTML detection needs javax.xml.stream, which Android does not
-        // ship: it fails with a NoClassDefFoundError (an Error, not an Exception),
-        // which used to turn every GET/HEAD of an HTML or XML blob into a 500.
-        return try {
-            tika.detect(file)
-        } catch (t: Throwable) {
-            MorganiteLog.w(Morganite.TAG, "Could not detect the MIME type of ${file.name}: $t")
-            OCTET_STREAM
-        }
+    @Suppress("NoComments")
+    override fun detectMimeType(file: File): String = try {
+        // Tika's XML/HTML detector hits missing javax.xml.stream classes on Android (NoClassDefFoundError).
+        tika.detect(file)
+    } catch (t: Throwable) {
+        MorganiteLog.w(Morganite.TAG, "Could not detect the MIME type of ${file.name}: $t")
+        OCTET_STREAM
     }
 
     override fun clear() {
@@ -126,10 +87,7 @@ class AndroidFileStore(
         }
     }
 
-    // Must be called while holding [lock]. The directory is only listed when the
-    // tracked size actually crosses the limit, instead of on every single save;
-    // the fresh listing also re-syncs the tracked size in case it drifted.
-    private fun pruneIfNeeded() {
+    private fun pruneIfNeededLocked() {
         if (_size.value <= MAX_CACHE_SIZE_BYTES) return
 
         val files = blobDir.listFiles() ?: return
@@ -147,11 +105,6 @@ class AndroidFileStore(
     }
 
     companion object {
-        /**
-         * Lists the blobs in [dir] without touching them (reading `lastModified`
-         * never bumps it). Only names that look like a SHA-256 are blobs; anything
-         * else, such as a half-written temp file, is skipped.
-         */
         fun listBlobs(dir: File): List<StoredBlob> {
             val files = dir.listFiles() ?: return emptyList()
             return files

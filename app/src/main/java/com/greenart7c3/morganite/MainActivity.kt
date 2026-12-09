@@ -20,6 +20,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +33,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.greenart7c3.morganite.blossom.BLOSSOM_SERVER_PORT
+import com.greenart7c3.morganite.ui.LocalServerController
+import com.greenart7c3.morganite.ui.appDependencies
 import com.greenart7c3.morganite.ui.common.ClearStorageDialog
 import com.greenart7c3.morganite.ui.common.PortInUseDialog
 import com.greenart7c3.morganite.ui.files.FilesScreen
@@ -56,8 +59,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MorganiteTheme {
-                MorganiteApp()
+            CompositionLocalProvider(*appDependencies(morganite)) {
+                MorganiteTheme {
+                    MorganiteApp()
+                }
             }
         }
     }
@@ -65,20 +70,14 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun MorganiteApp() {
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-        onResult = { _: Boolean -> },
-    )
-
-    LaunchedEffect(Unit) {
-        permissionLauncher.launch("android.permission.POST_NOTIFICATIONS")
-    }
+    RequestNotificationPermissionEffect()
 
     var currentTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var showClearDialog by remember { mutableStateOf(false) }
 
-    val portInUse by Morganite.instance.httpServer.portInUse.collectAsStateWithLifecycle()
-    val blossomPortInUse by Morganite.instance.blossomServer.portInUse.collectAsStateWithLifecycle()
+    val serverController = LocalServerController.current
+    val portInUse by serverController.cachePortInUse.collectAsStateWithLifecycle()
+    val blossomPortInUse by serverController.blossomPortInUse.collectAsStateWithLifecycle()
 
     if (currentTab != AppTab.HOME) {
         BackHandler { currentTab = AppTab.HOME }
@@ -88,38 +87,10 @@ private fun MorganiteApp() {
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 0.dp,
-            ) {
-                AppTab.entries.forEach { tab ->
-                    val selected = tab == currentTab
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { currentTab = tab },
-                        icon = {
-                            Icon(
-                                painter = painterResource(if (selected) tab.selectedIconRes else tab.iconRes),
-                                contentDescription = stringResource(tab.labelRes),
-                                modifier = Modifier.size(22.dp),
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = stringResource(tab.labelRes),
-                                maxLines = 1,
-                            )
-                        },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    )
-                }
-            }
+            MorganiteNavigationBar(
+                currentTab = currentTab,
+                onSelectTab = { currentTab = it },
+            )
         },
     ) { innerPadding ->
         val contentModifier = Modifier.padding(innerPadding)
@@ -138,19 +109,93 @@ private fun MorganiteApp() {
         }
     }
 
+    MorganiteAppDialogs(
+        showClearDialog = showClearDialog,
+        portInUse = portInUse,
+        blossomPortInUse = blossomPortInUse,
+        onConfirmClear = serverController::clearCache,
+        onDismissClear = { showClearDialog = false },
+        onDismissCachePortInUse = serverController::dismissCachePortInUse,
+        onDismissBlossomPortInUse = serverController::dismissBlossomPortInUse,
+    )
+}
+
+@Composable
+private fun RequestNotificationPermissionEffect() {
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+        onResult = { _: Boolean -> },
+    )
+    LaunchedEffect(Unit) {
+        permissionLauncher.launch("android.permission.POST_NOTIFICATIONS")
+    }
+}
+
+@Composable
+private fun MorganiteNavigationBar(
+    currentTab: AppTab,
+    onSelectTab: (AppTab) -> Unit,
+) {
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        tonalElevation = 0.dp,
+    ) {
+        AppTab.entries.forEach { tab ->
+            val selected = tab == currentTab
+            NavigationBarItem(
+                selected = selected,
+                onClick = { onSelectTab(tab) },
+                icon = {
+                    Icon(
+                        painter = painterResource(if (selected) tab.selectedIconRes else tab.iconRes),
+                        contentDescription = stringResource(tab.labelRes),
+                        modifier = Modifier.size(22.dp),
+                    )
+                },
+                label = {
+                    Text(
+                        text = stringResource(tab.labelRes),
+                        maxLines = 1,
+                    )
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MorganiteAppDialogs(
+    showClearDialog: Boolean,
+    portInUse: Boolean,
+    blossomPortInUse: Boolean,
+    onConfirmClear: () -> Unit,
+    onDismissClear: () -> Unit,
+    onDismissCachePortInUse: () -> Unit,
+    onDismissBlossomPortInUse: () -> Unit,
+) {
     if (showClearDialog) {
-        ClearStorageDialog(onDismiss = { showClearDialog = false })
+        ClearStorageDialog(
+            onConfirm = onConfirmClear,
+            onDismiss = onDismissClear,
+        )
     }
     if (portInUse) {
         PortInUseDialog(
             port = SERVER_PORT,
-            onDismiss = { Morganite.instance.httpServer.dismissPortInUseError() },
+            onDismiss = onDismissCachePortInUse,
         )
     }
     if (blossomPortInUse) {
         PortInUseDialog(
             port = BLOSSOM_SERVER_PORT,
-            onDismiss = { Morganite.instance.blossomServer.dismissPortInUseError() },
+            onDismiss = onDismissBlossomPortInUse,
         )
     }
 }

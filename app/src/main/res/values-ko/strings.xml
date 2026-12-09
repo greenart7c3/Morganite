@@ -5,15 +5,12 @@
     <string name="app_name_release">Morganite</string>
     <string name="stop">중지</string>
     <string name="start">시작</string>
-    <string name="storage_used_mb">사용 중인 저장 공간: %1$s MB</string>
     <string name="use_tor">Tor 사용</string>
     <string name="use_tor_for_all_urls">모든 URL에 Tor 사용</string>
     <string name="expose_blossom_via_tor">Tor를 통해 Blossom 서버 공개</string>
-    <string name="onion_address">Onion 주소: %1$s</string>
     <string name="tor_starting">Tor 시작 중…</string>
     <string name="tor_off">Tor가 중지됨</string>
     <string name="tor_error">Tor 오류: %1$s</string>
-    <string name="clear_storage">저장 공간 비우기</string>
     <string name="clear_storage_confirmation_title">저장 공간을 비울까요?</string>
     <string name="clear_storage_confirmation_message">저장된 모든 블롭이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.</string>
     <string name="confirm">확인</string>
@@ -25,7 +22,6 @@
     <string name="blossom_enabled">이 기기에서 업로드 제공</string>
     <string name="blossom_port">포트 %1$d</string>
     <string name="blossom_address">%1$s에서 수신 대기 중</string>
-    <string name="blossom_uploads_used">업로드: %1$s MB</string>
     <string name="blossom_allowed_pubkeys">허용된 공개 키</string>
     <string name="blossom_add_pubkey">npub 또는 hex 공개 키</string>
     <string name="blossom_invalid_pubkey">유효한 npub 또는 hex 공개 키가 아닙니다</string>

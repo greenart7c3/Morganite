@@ -2,28 +2,35 @@ package com.greenart7c3.morganite.logs
 
 import android.content.Context
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import java.util.concurrent.TimeUnit
 
-/**
- * Periodically deletes log entries older than [LOG_RETENTION_MS] (1 week).
- * Scheduled as unique periodic work from [com.greenart7c3.morganite.Morganite].
- */
 class LogCleanupWorker(
     context: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        return try {
-            val cutoff = System.currentTimeMillis() - LOG_RETENTION_MS
-            LogDatabase.getInstance(applicationContext).logDao().deleteOlderThan(cutoff)
-            Result.success()
-        } catch (e: Exception) {
-            Result.retry()
-        }
+    override suspend fun doWork(): Result = try {
+        val cutoff = System.currentTimeMillis() - LOG_RETENTION_MS
+        LogDatabase.getInstance(applicationContext).logDao().deleteOlderThan(cutoff)
+        Result.success()
+    } catch (_: Exception) {
+        Result.retry()
     }
 
     companion object {
-        const val WORK_NAME = "log_cleanup"
-        const val LOG_RETENTION_MS = 7L * 24 * 60 * 60 * 1000
+        private const val WORK_NAME = "log_cleanup"
+        private const val LOG_RETENTION_MS = 7L * 24 * 60 * 60 * 1000
+
+        fun schedule(context: Context) {
+            val request = PeriodicWorkRequestBuilder<LogCleanupWorker>(1, TimeUnit.HOURS).build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                WORK_NAME,
+                ExistingPeriodicWorkPolicy.KEEP,
+                request,
+            )
+        }
     }
 }

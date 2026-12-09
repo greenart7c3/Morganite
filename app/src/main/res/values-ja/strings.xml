@@ -5,15 +5,12 @@
     <string name="app_name_release">Morganite</string>
     <string name="stop">停止</string>
     <string name="start">開始</string>
-    <string name="storage_used_mb">使用済みストレージ: %1$s MB</string>
     <string name="use_tor">Tor を使用</string>
     <string name="use_tor_for_all_urls">すべての URL に Tor を使用</string>
     <string name="expose_blossom_via_tor">Tor 経由で Blossom サーバーを公開</string>
-    <string name="onion_address">Onion アドレス: %1$s</string>
     <string name="tor_starting">Tor を起動中…</string>
     <string name="tor_off">Tor は停止しています</string>
     <string name="tor_error">Tor エラー: %1$s</string>
-    <string name="clear_storage">ストレージを消去</string>
     <string name="clear_storage_confirmation_title">ストレージを消去しますか？</string>
     <string name="clear_storage_confirmation_message">保存されているすべての Blob が削除されます。この操作は元に戻せません。</string>
     <string name="confirm">確認</string>
@@ -25,7 +22,6 @@
     <string name="blossom_enabled">この端末からアップロードを配信</string>
     <string name="blossom_port">ポート %1$d</string>
     <string name="blossom_address">%1$s で待機中</string>
-    <string name="blossom_uploads_used">アップロード: %1$s MB</string>
     <string name="blossom_allowed_pubkeys">許可された公開鍵</string>
     <string name="blossom_add_pubkey">npub または hex 公開鍵</string>
     <string name="blossom_invalid_pubkey">有効な npub または hex 公開鍵ではありません</string>

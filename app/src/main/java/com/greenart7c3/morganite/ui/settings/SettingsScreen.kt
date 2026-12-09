@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -48,13 +50,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.greenart7c3.morganite.Morganite
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.greenart7c3.morganite.R
 import com.greenart7c3.morganite.blossom.BLOSSOM_SERVER_PORT
-import com.greenart7c3.morganite.blossom.normalizePubkeyHex
-import com.greenart7c3.morganite.localIpv4Address
 import com.greenart7c3.morganite.models.Settings
 import com.greenart7c3.morganite.tor.TorManager
+import com.greenart7c3.morganite.ui.LocalServerController
+import com.greenart7c3.morganite.ui.LocalSettingsStore
 import com.greenart7c3.morganite.ui.common.CopyIconButton
 import com.greenart7c3.morganite.ui.common.SectionCard
 import com.greenart7c3.morganite.ui.common.StatusPill
@@ -62,13 +64,50 @@ import com.greenart7c3.morganite.ui.common.copyToClipboard
 import com.greenart7c3.morganite.ui.common.formatShortPubkey
 import com.greenart7c3.morganite.ui.theme.LocalMorganiteColors
 
+private data class SettingsActions(
+    val onBlossomEnabledChange: (Boolean) -> Unit,
+    val onAddPubkey: (String) -> Boolean,
+    val onRemovePubkey: (String) -> Unit,
+    val onPublicBaseUrlChange: (String) -> Unit,
+    val onUseTorChange: (Boolean) -> Unit,
+    val onUseTorForAllUrlsChange: (Boolean) -> Unit,
+    val onExposeViaTorChange: (Boolean) -> Unit,
+)
+
+@Composable
+fun SettingsScreen(
+    modifier: Modifier = Modifier,
+    viewModel: SettingsViewModel = viewModel(
+        factory = SettingsViewModel.factory(LocalSettingsStore.current, LocalServerController.current),
+    ),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val actions = remember(viewModel) {
+        SettingsActions(
+            onBlossomEnabledChange = viewModel::setBlossomEnabled,
+            onAddPubkey = viewModel::addAllowedPubkey,
+            onRemovePubkey = viewModel::removeAllowedPubkey,
+            onPublicBaseUrlChange = viewModel::setPublicBaseUrl,
+            onUseTorChange = viewModel::setUseTor,
+            onUseTorForAllUrlsChange = viewModel::setUseTorForAllUrls,
+            onExposeViaTorChange = viewModel::setExposeViaTor,
+        )
+    }
+
+    SettingsContent(
+        state = state,
+        actions = actions,
+        modifier = modifier,
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
-    val settings by Morganite.instance.settingsManager.settings.collectAsStateWithLifecycle()
-    val blossomRunning by Morganite.instance.blossomServer.isRunning.collectAsStateWithLifecycle()
-    val torState by TorManager.state.collectAsStateWithLifecycle()
-
+private fun SettingsContent(
+    state: SettingsUiState,
+    actions: SettingsActions,
+    modifier: Modifier = Modifier,
+) {
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(
             title = {
@@ -91,13 +130,16 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             BlossomSettingsCard(
-                settings = settings,
-                isRunning = blossomRunning,
+                settings = state.settings,
+                isRunning = state.blossomRunning,
+                lanAddress = state.lanAddress,
+                actions = actions,
             )
 
             TorSettingsCard(
-                settings = settings,
-                torState = torState,
+                settings = state.settings,
+                torState = state.torState,
+                actions = actions,
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -105,171 +147,218 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BlossomSettingsCard(
     settings: Settings,
     isRunning: Boolean,
+    lanAddress: String?,
+    actions: SettingsActions,
 ) {
-    val context = LocalContext.current
-    val extended = LocalMorganiteColors.current
-    val lanAddress = remember(isRunning) { localIpv4Address() }
+    val portSubtitle = if (isRunning && lanAddress != null) {
+        stringResource(R.string.blossom_address, "http://$lanAddress:$BLOSSOM_SERVER_PORT")
+    } else {
+        stringResource(R.string.blossom_port, BLOSSOM_SERVER_PORT)
+    }
 
     SectionCard {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_morganite),
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                text = stringResource(R.string.blossom_server),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-
+        BlossomCardHeader()
         Spacer(modifier = Modifier.height(12.dp))
-
-        val portSubtitle = if (isRunning && lanAddress != null) {
-            stringResource(R.string.blossom_address, "http://$lanAddress:$BLOSSOM_SERVER_PORT")
-        } else {
-            stringResource(R.string.blossom_port, BLOSSOM_SERVER_PORT)
-        }
-
         SettingSwitchRow(
             title = stringResource(R.string.blossom_enabled),
             subtitle = portSubtitle,
             checked = settings.blossomEnabled,
-            onCheckedChange = { Morganite.instance.settingsManager.updateBlossomEnabled(it) },
+            onCheckedChange = actions.onBlossomEnabledChange,
         )
-
         Spacer(modifier = Modifier.height(12.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         Spacer(modifier = Modifier.height(14.dp))
-
-        Text(
-            text = stringResource(R.string.blossom_allowed_pubkeys),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+        AllowedPubkeysSection(
+            allowedPubkeys = settings.allowedPubkeys,
+            onAddPubkey = actions.onAddPubkey,
+            onRemovePubkey = actions.onRemovePubkey,
         )
+        Spacer(modifier = Modifier.height(16.dp))
+        PublicBaseUrlField(
+            initialUrl = settings.publicBaseUrl,
+            onUrlChange = actions.onPublicBaseUrlChange,
+        )
+    }
+}
 
-        Spacer(modifier = Modifier.height(8.dp))
+@Composable
+private fun BlossomCardHeader() {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Image(
+            painter = painterResource(R.drawable.ic_morganite),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = stringResource(R.string.blossom_server),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
 
-        var pubkeyInput by remember { mutableStateOf("") }
-        var invalidPubkey by remember { mutableStateOf(false) }
+@Composable
+private fun ColumnScope.AllowedPubkeysSection(
+    allowedPubkeys: Set<String>,
+    onAddPubkey: (String) -> Boolean,
+    onRemovePubkey: (String) -> Unit,
+) {
+    var pubkeyInput by remember { mutableStateOf("") }
+    var invalidPubkey by remember { mutableStateOf(false) }
 
+    Text(
+        text = stringResource(R.string.blossom_allowed_pubkeys),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+    PubkeyInputRow(
+        value = pubkeyInput,
+        isError = invalidPubkey,
+        onValueChange = {
+            pubkeyInput = it
+            invalidPubkey = false
+        },
+        onSubmit = {
+            if (onAddPubkey(pubkeyInput)) {
+                pubkeyInput = ""
+            } else {
+                invalidPubkey = true
+            }
+        },
+    )
+    if (invalidPubkey) {
+        Text(
+            text = stringResource(R.string.blossom_invalid_pubkey),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+    }
+    Spacer(modifier = Modifier.height(10.dp))
+    if (allowedPubkeys.isEmpty()) {
+        NoAllowedPubkeysNotice()
+    } else {
+        AllowedPubkeysChips(
+            pubkeys = allowedPubkeys,
+            onRemove = onRemovePubkey,
+        )
+    }
+}
+
+@Composable
+private fun PubkeyInputRow(
+    value: String,
+    isError: Boolean,
+    onValueChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            placeholder = { Text(stringResource(R.string.blossom_add_pubkey)) },
+            isError = isError,
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.weight(1f),
+        )
+        FilledIconButton(
+            onClick = onSubmit,
+            shape = RoundedCornerShape(14.dp),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            modifier = Modifier.size(52.dp),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_add),
+                contentDescription = stringResource(R.string.add),
+            )
+        }
+    }
+}
+
+@Composable
+private fun NoAllowedPubkeysNotice() {
+    val extended = LocalMorganiteColors.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = extended.statusWarningContainer,
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            OutlinedTextField(
-                value = pubkeyInput,
-                onValueChange = {
-                    pubkeyInput = it
-                    invalidPubkey = false
-                },
-                placeholder = { Text(stringResource(R.string.blossom_add_pubkey)) },
-                isError = invalidPubkey,
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f),
+            Icon(
+                painter = painterResource(R.drawable.ic_warning),
+                contentDescription = null,
+                tint = extended.statusWarning,
+                modifier = Modifier.size(16.dp),
             )
-            FilledIconButton(
-                onClick = {
-                    val normalized = normalizePubkeyHex(pubkeyInput)
-                    if (normalized == null) {
-                        invalidPubkey = true
-                    } else {
-                        Morganite.instance.settingsManager.addAllowedPubkey(normalized)
-                        pubkeyInput = ""
-                    }
-                },
-                shape = RoundedCornerShape(14.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                modifier = Modifier.size(52.dp),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_add),
-                    contentDescription = stringResource(R.string.add),
-                )
-            }
-        }
-
-        if (invalidPubkey) {
             Text(
-                text = stringResource(R.string.blossom_invalid_pubkey),
+                text = stringResource(R.string.blossom_no_allowed_pubkeys),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 6.dp),
+                color = extended.statusWarning,
             )
         }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        if (settings.allowedPubkeys.isEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                color = extended.statusWarningContainer,
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_warning),
-                        contentDescription = null,
-                        tint = extended.statusWarning,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.blossom_no_allowed_pubkeys),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = extended.statusWarning,
-                    )
-                }
-            }
-        } else {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                for (pubkey in settings.allowedPubkeys.sorted()) {
-                    PubkeyChip(
-                        pubkey = pubkey,
-                        onCopy = { copyToClipboard(context, pubkey) },
-                        onRemove = { Morganite.instance.settingsManager.removeAllowedPubkey(pubkey) },
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        var publicUrl by remember { mutableStateOf(settings.publicBaseUrl) }
-        OutlinedTextField(
-            value = publicUrl,
-            onValueChange = {
-                publicUrl = it
-                Morganite.instance.settingsManager.updatePublicBaseUrl(it)
-            },
-            label = { Text(stringResource(R.string.blossom_public_url)) },
-            placeholder = { Text(stringResource(R.string.blossom_public_url_hint)) },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AllowedPubkeysChips(
+    pubkeys: Set<String>,
+    onRemove: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (pubkey in pubkeys.sorted()) {
+            PubkeyChip(
+                pubkey = pubkey,
+                onCopy = { copyToClipboard(context, pubkey) },
+                onRemove = { onRemove(pubkey) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PublicBaseUrlField(
+    initialUrl: String,
+    onUrlChange: (String) -> Unit,
+) {
+    var publicUrl by remember { mutableStateOf(initialUrl) }
+    OutlinedTextField(
+        value = publicUrl,
+        onValueChange = {
+            publicUrl = it
+            onUrlChange(it)
+        },
+        label = { Text(stringResource(R.string.blossom_public_url)) },
+        placeholder = { Text(stringResource(R.string.blossom_public_url_hint)) },
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
@@ -315,9 +404,43 @@ private fun PubkeyChip(
 private fun TorSettingsCard(
     settings: Settings,
     torState: TorManager.State,
+    actions: SettingsActions,
 ) {
-    val extended = LocalMorganiteColors.current
+    SectionCard {
+        TorSettingsHeader(torState = torState)
+        Spacer(modifier = Modifier.height(12.dp))
+        SettingSwitchRow(
+            title = stringResource(R.string.use_tor),
+            subtitle = stringResource(R.string.use_tor_subtitle),
+            checked = settings.useTor,
+            onCheckedChange = actions.onUseTorChange,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        SettingSwitchRow(
+            title = stringResource(R.string.use_tor_for_all_urls),
+            subtitle = stringResource(R.string.use_tor_for_all_urls_subtitle),
+            checked = settings.useTorForAllUrls,
+            enabled = settings.useTor,
+            onCheckedChange = actions.onUseTorForAllUrlsChange,
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        SettingSwitchRow(
+            title = stringResource(R.string.expose_blossom_via_tor),
+            subtitle = stringResource(R.string.expose_blossom_via_tor_subtitle),
+            checked = settings.exposeViaTor,
+            enabled = settings.blossomEnabled,
+            onCheckedChange = actions.onExposeViaTorChange,
+        )
+        if (settings.exposesOnion) {
+            Spacer(modifier = Modifier.height(12.dp))
+            OnionBanner(torState = torState)
+        }
+    }
+}
 
+@Composable
+private fun TorSettingsHeader(torState: TorManager.State) {
+    val extended = LocalMorganiteColors.current
     val (pillLabel, pillColor, pillBg) = when (torState) {
         is TorManager.State.Running -> Triple(
             stringResource(R.string.status_connected),
@@ -341,71 +464,35 @@ private fun TorSettingsCard(
         )
     }
 
-    SectionCard {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.weight(1f),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_shield),
-                    contentDescription = null,
-                    tint = extended.statusTor,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    text = stringResource(R.string.tor_section_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            StatusPill(
-                text = pillLabel,
-                dotColor = pillColor,
-                containerColor = pillBg,
+            Icon(
+                painter = painterResource(R.drawable.ic_shield),
+                contentDescription = null,
+                tint = extended.statusTor,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = stringResource(R.string.tor_section_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        SettingSwitchRow(
-            title = stringResource(R.string.use_tor),
-            subtitle = stringResource(R.string.use_tor_subtitle),
-            checked = settings.useTor,
-            onCheckedChange = { Morganite.instance.settingsManager.updateUseTor(it) },
+        StatusPill(
+            text = pillLabel,
+            dotColor = pillColor,
+            containerColor = pillBg,
         )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        SettingSwitchRow(
-            title = stringResource(R.string.use_tor_for_all_urls),
-            subtitle = stringResource(R.string.use_tor_for_all_urls_subtitle),
-            checked = settings.useTorForAllUrls,
-            enabled = settings.useTor,
-            onCheckedChange = { Morganite.instance.settingsManager.updateUseTorForAllUrls(it) },
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        SettingSwitchRow(
-            title = stringResource(R.string.expose_blossom_via_tor),
-            subtitle = stringResource(R.string.expose_blossom_via_tor_subtitle),
-            checked = settings.exposeViaTor,
-            enabled = settings.blossomEnabled,
-            onCheckedChange = { Morganite.instance.settingsManager.updateExposeViaTor(it) },
-        )
-
-        if (settings.exposesOnion) {
-            Spacer(modifier = Modifier.height(12.dp))
-            OnionBanner(torState = torState)
-        }
     }
 }
 
@@ -414,71 +501,75 @@ private fun OnionBanner(torState: TorManager.State) {
     val extended = LocalMorganiteColors.current
     when (torState) {
         is TorManager.State.Running -> if (torState.onionHostname.isNotBlank()) {
-            val onionUrl = "http://${torState.onionHostname}"
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                color = extended.statusTorContainer,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = onionUrl,
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    CopyIconButton(
-                        textToCopy = onionUrl,
-                        contentDescription = stringResource(R.string.file_copy_url),
-                        tint = extended.statusTor,
-                    )
-                }
-            }
+            OnionRunningBanner(onionUrl = "http://${torState.onionHostname}")
         }
-        is TorManager.State.Error -> Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.errorContainer,
+        is TorManager.State.Error -> OnionMessageBanner(
+            message = stringResource(R.string.tor_error, torState.message),
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            textColor = MaterialTheme.colorScheme.onErrorContainer,
+        )
+        TorManager.State.Starting -> OnionMessageBanner(
+            message = stringResource(R.string.tor_starting),
+            containerColor = extended.statusWarningContainer,
+            textColor = extended.statusWarning,
+        )
+        TorManager.State.Off -> OnionMessageBanner(
+            message = stringResource(R.string.tor_off),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun OnionRunningBanner(onionUrl: String) {
+    val extended = LocalMorganiteColors.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = extended.statusTorContainer,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = stringResource(R.string.tor_error, torState.message),
+                text = onionUrl,
+                fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.padding(12.dp),
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            CopyIconButton(
+                textToCopy = onionUrl,
+                contentDescription = stringResource(R.string.file_copy_url),
+                tint = extended.statusTor,
             )
         }
-        TorManager.State.Starting -> Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            color = extended.statusWarningContainer,
-        ) {
-            Text(
-                text = stringResource(R.string.tor_starting),
-                style = MaterialTheme.typography.bodySmall,
-                color = extended.statusWarning,
-                modifier = Modifier.padding(12.dp),
-            )
-        }
-        TorManager.State.Off -> Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            Text(
-                text = stringResource(R.string.tor_off),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(12.dp),
-            )
-        }
+    }
+}
+
+@Composable
+private fun OnionMessageBanner(
+    message: String,
+    containerColor: Color,
+    textColor: Color,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = containerColor,
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodySmall,
+            color = textColor,
+            modifier = Modifier.padding(12.dp),
+        )
     }
 }
 

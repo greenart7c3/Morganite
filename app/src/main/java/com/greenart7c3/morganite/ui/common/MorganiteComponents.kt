@@ -40,11 +40,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.greenart7c3.morganite.Morganite
 import com.greenart7c3.morganite.R
 import com.greenart7c3.morganite.ui.theme.LocalMorganiteColors
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @Composable
 fun SectionCard(
@@ -71,8 +69,8 @@ fun StatusPill(
     text: String,
     dotColor: Color,
     containerColor: Color,
-    contentColor: Color = dotColor,
     modifier: Modifier = Modifier,
+    contentColor: Color = dotColor,
 ) {
     Surface(
         modifier = modifier,
@@ -192,7 +190,10 @@ fun CopyableAddressRow(
 }
 
 @Composable
-fun ClearStorageDialog(onDismiss: () -> Unit) {
+fun ClearStorageDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.clear_storage_confirmation_title)) },
@@ -201,9 +202,7 @@ fun ClearStorageDialog(onDismiss: () -> Unit) {
             TextButton(
                 onClick = {
                     onDismiss()
-                    Morganite.instance.scope.launch {
-                        Morganite.instance.httpServer.fileStore.clear()
-                    }
+                    onConfirm()
                 },
             ) {
                 Text(

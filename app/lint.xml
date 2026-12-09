@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- AAPT fails to resolve the launcher icon when the adaptive-icon lives in
+         mipmap-anydpi (without -v26), even with minSdk 26, so the folder must keep
+         its -v26 suffix despite lint suggesting the merge. -->
+    <issue id="ObsoleteSdkInt">
+        <ignore path="src/main/res/mipmap-anydpi-v26" />
+    </issue>
+    <issue id="MonochromeLauncherIcon">
+        <ignore path="src/main/res/mipmap-anydpi-v26" />
+    </issue>
+    <!-- quartz-android:1.05.1 embeds -dontobfuscate in its consumer proguard rules. -->
+    <issue id="GlobalOptionInConsumerRules" severity="ignore" />
+    <!-- Referenced via resValue in debug/release buildTypes in app/build.gradle.kts. -->
+    <issue id="UnusedResources">
+        <ignore regexp="app_name_(debug|release)" />
+    </issue>
+</lint>

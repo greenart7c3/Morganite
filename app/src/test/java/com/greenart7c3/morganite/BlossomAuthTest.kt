@@ -256,7 +256,6 @@ class MirrorSourcesTest {
         assertEquals(400, invalid("ftp://cdn.example.com/$hash").status)
         assertEquals(400, invalid("cdn.example.com/$hash").status)
         assertEquals(400, invalid("https://cdn.example.com/$hash\nnot a url").status)
-        // blossom: URIs need a lowercase hash and an extension.
         assertEquals(400, invalid("blossom:$hash").status)
         assertEquals(400, invalid("blossom:${hash.uppercase()}.pdf").status)
         assertEquals(400, invalid("blossom:$hash.pdf?as=nothex").status)

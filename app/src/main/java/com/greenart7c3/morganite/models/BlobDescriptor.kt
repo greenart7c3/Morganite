@@ -1,13 +1,5 @@
 package com.greenart7c3.morganite.models
 
-/**
- * Blob descriptor returned by the Blossom server (BUD-02) and by its list
- * endpoint, plus the BUD-08 `nip94` tags that describe the same blob as NIP-94
- * metadata.
- *
- * Serialised by hand instead of with kotlinx-serialization: the module does not
- * apply the serialization plugin, and the payload is a handful of strings.
- */
 data class BlobDescriptor(
     val url: String,
     val sha256: String,
@@ -15,7 +7,6 @@ data class BlobDescriptor(
     val type: String,
     val uploaded: Long,
 ) {
-    /** NIP-94 tags for this blob, in the same shape as an event's `tags` array. */
     val nip94: List<List<String>>
         get() = listOf(
             listOf("url", url),
