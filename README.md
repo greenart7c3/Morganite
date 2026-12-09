@@ -73,6 +73,13 @@ height="70">](https://github.com/greenart7c3/Citrine/releases)
 
 [Issues](https://github.com/greenart7c3/Morganite/issues) and [pull requests](https://github.com/greenart7c3/Morganite/pulls) are very welcome.
 
+## Translations
+
+Translations are maintained directly in the repository under `app/src/main/res/values-<locale>/strings.xml` for the same 14 languages supported by Amber (`de`, `en-rGB`, `es`, `fr`, `in`, `it`, `ja`, `ko`, `pt-rBR`, `ru`, `th`, `tr`, `vi`, `zh`), plus default English in `app/src/main/res/values/strings.xml`.
+
+- To improve a translation, edit the locale's `strings.xml` and open a PR.
+- When adding or changing an English string in `app/src/main/res/values/strings.xml`, update every supported `values-<locale>/strings.xml` file in the same change. Follow Android XML escaping rules (`\'` for apostrophes, `&amp;`/`&lt;` for XML entities) and preserve positional format placeholders (`%1$s`, `%1$d`, `%2$s`).
+
 # Contributors
 
 <a align="center" href="https://github.com/greenart7c3/Morganite/graphs/contributors">
