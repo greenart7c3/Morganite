@@ -1,7 +1,6 @@
 package com.greenart7c3.morganite
 
 import com.greenart7c3.morganite.logs.MorganiteLog
-import com.greenart7c3.morganite.MainActivity
 import com.greenart7c3.morganite.models.SettingsManager
 import com.greenart7c3.morganite.service.FileStore
 import com.greenart7c3.morganite.tor.TorManager
@@ -437,7 +436,7 @@ class CustomHttpServer(
             val client = blobFetchClient(useTor)
             try {
                 return fetch(client)
-            } catch (e: RetryableTimeoutException) {
+            } catch (_: RetryableTimeoutException) {
                 if (attempt >= MAX_FETCH_ATTEMPTS) {
                     MorganiteLog.w(Morganite.TAG, "Fetch from $url timed out $attempt times, giving up on this server")
                     return false
@@ -684,7 +683,7 @@ class CustomHttpServer(
             val client = blobFetchClient(useTor)
             try {
                 return downloadToTempOnce(client, url, maxBytes, expectedSize)
-            } catch (e: RetryableTimeoutException) {
+            } catch (_: RetryableTimeoutException) {
                 if (attempt >= MAX_FETCH_ATTEMPTS) {
                     MorganiteLog.w(Morganite.TAG, "Download from $url timed out $attempt times, giving up")
                     return null

@@ -3,7 +3,6 @@ package com.greenart7c3.morganite.service
 import android.content.Context
 import com.greenart7c3.morganite.Morganite
 import com.greenart7c3.morganite.logs.MorganiteLog
-import com.vitorpamplona.quartz.utils.sha256.pool
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,25 +46,6 @@ class AndroidFileStore(
         return null
     }
 
-    override fun saveBlob(
-        bytes: ByteArray,
-    ): String {
-        val hash = sha256(bytes)
-        val file = File(blobDir, hash)
-
-        synchronized(lock) {
-            if (!file.exists()) {
-                file.writeBytes(bytes)
-                _size.value += bytes.size
-                pruneIfNeeded()
-            } else {
-                file.setLastModified(System.currentTimeMillis())
-            }
-        }
-
-        return hash
-    }
-
     override fun moveFile(tempFile: File, hash: String) {
         try {
             val incomingSize = tempFile.length()
@@ -85,11 +65,6 @@ class AndroidFileStore(
             if (tempFile.exists()) tempFile.delete()
             throw e
         }
-    }
-
-    private fun sha256(bytes: ByteArray): String {
-        val digest = pool.hash(bytes)
-        return digest.joinToString("") { "%02x".format(it) }
     }
 
     override fun detectMimeType(file: File): String {

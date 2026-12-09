@@ -1,0 +1,19 @@
+plugins {
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.gradle.ktlint)
+    alias(libs.plugins.detekt)
+}
+
+kotlin {
+    jvmToolchain(21)
+}
+
+tasks.test {
+    useJUnit()
+}
+
+dependencies {
+    implementation(libs.kotlin.compiler.embeddable)
+
+    testImplementation(libs.junit)
+}

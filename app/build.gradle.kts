@@ -4,7 +4,8 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.gradle.ktlint) version (libs.versions.ktlint)
+    alias(libs.plugins.gradle.ktlint)
+    alias(libs.plugins.detekt)
     alias(libs.plugins.ksp)
 }
 
@@ -102,7 +103,27 @@ android {
     }
 }
 
+fun detektVariantClasspath(detektTaskName: String): List<Any>? {
+    val variant = detektTaskName.removePrefix("detekt").removePrefix("Baseline")
+    val kotlinCompile = "compile${variant}Kotlin"
+    val javaCompile = "compile${variant}JavaWithJavac"
+    if (kotlinCompile !in tasks.names || javaCompile !in tasks.names) return null
+    val kotlin = tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile>(kotlinCompile)
+    return listOf(
+        kotlin.map { it.libraries },
+        tasks.named<JavaCompile>(javaCompile).flatMap { it.destinationDirectory },
+    )
+}
+
+tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
+    detektVariantClasspath(name)?.let { classpath.setFrom(it) }
+}
+tasks.withType<dev.detekt.gradle.DetektCreateBaselineTask>().configureEach {
+    detektVariantClasspath(name)?.let { classpath.setFrom(it) }
+}
+
 dependencies {
+    detektPlugins(libs.detekt.compose.rules)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)

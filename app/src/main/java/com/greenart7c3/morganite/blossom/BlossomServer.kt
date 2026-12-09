@@ -307,7 +307,7 @@ class BlossomServer(
         val tempFile = File.createTempFile("upload-", ".tmp")
         val (hash, size) = try {
             withContext(Dispatchers.IO) { readBodyAndHash(call, tempFile, uploadStore.availableBytes()) }
-        } catch (e: SizeLimitExceededException) {
+        } catch (_: SizeLimitExceededException) {
             // A chunked body has no Content-Length to check up front.
             tempFile.delete()
             call.respondError(HttpStatusCode.PayloadTooLarge, "Not enough free space on this server")
@@ -397,7 +397,7 @@ class BlossomServer(
 
         val bytes = try {
             withContext(Dispatchers.IO) { readBodyBytes(call, MAX_SOURCE_LIST_BYTES) }
-        } catch (e: SizeLimitExceededException) {
+        } catch (_: SizeLimitExceededException) {
             call.respondError(HttpStatusCode.PayloadTooLarge, "Source list is larger than $MAX_SOURCE_LIST_BYTES bytes")
             return
         }
@@ -463,7 +463,7 @@ class BlossomServer(
                     }
                 }
             }
-        } catch (e: SizeLimitExceededException) {
+        } catch (_: SizeLimitExceededException) {
             call.respondError(HttpStatusCode.PayloadTooLarge, "Not enough free space on this server")
             return
         }
@@ -536,7 +536,7 @@ class BlossomServer(
 
         val downloaded = try {
             httpServer.downloadToTemp(url, maxBytes = uploadStore.availableBytes())
-        } catch (e: SizeLimitExceededException) {
+        } catch (_: SizeLimitExceededException) {
             call.respondError(HttpStatusCode.PayloadTooLarge, "Not enough free space on this server")
             return
         }
@@ -641,7 +641,7 @@ class BlossomServer(
         // Chunked bodies have no Content-Length, so the read itself is bounded too.
         val body = try {
             withContext(Dispatchers.IO) { readBodyText(call, MAX_REPORT_BYTES) }
-        } catch (e: SizeLimitExceededException) {
+        } catch (_: SizeLimitExceededException) {
             call.respondError(HttpStatusCode.PayloadTooLarge, "Report is larger than $MAX_REPORT_BYTES bytes")
             return
         }

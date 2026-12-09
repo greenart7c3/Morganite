@@ -43,7 +43,7 @@ internal fun decodeUtf8Strict(bytes: ByteArray): String? = try {
         .onUnmappableCharacter(CodingErrorAction.REPORT)
         .decode(ByteBuffer.wrap(bytes))
         .toString()
-} catch (e: java.nio.charset.CharacterCodingException) {
+} catch (_: java.nio.charset.CharacterCodingException) {
     null
 }
 

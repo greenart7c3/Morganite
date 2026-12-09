@@ -17,7 +17,7 @@ class LogCleanupWorker(
             val cutoff = System.currentTimeMillis() - LOG_RETENTION_MS
             LogDatabase.getInstance(applicationContext).logDao().deleteOlderThan(cutoff)
             Result.success()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             Result.retry()
         }
     }
