@@ -2,14 +2,6 @@
 <SmellBaseline>
   <ManuallySuppressedIssues/>
   <CurrentIssues>
-    <ID>ComplexCondition:FilesScreen.kt:kind == BlobKind.VIDEO || kind == BlobKind.AUDIO || (image == null &amp;&amp; kind == BlobKind.TEXT)</ID>
-    <ID>ComplexCondition:ServerUtils.kt:isAnyLocalAddress || isLoopbackAddress || isLinkLocalAddress || isSiteLocalAddress || isMulticastAddress</ID>
-    <ID>CyclomaticComplexMethod:FilesScreen.kt:@Composable private fun BlobThumbnail</ID>
-    <ID>CyclomaticComplexMethod:FilesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FilesScreen</ID>
-    <ID>CyclomaticComplexMethod:ServerUtils.kt:private fun isNonPublicIpv4: Boolean</ID>
-    <ID>LongMethod:FilesScreen.kt:@Composable private fun BlobThumbnail</ID>
-    <ID>LongMethod:FilesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FilesScreen</ID>
-    <ID>LongMethod:FilesScreen.kt:@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable private fun BlobDetailDialog</ID>
     <ID>NoComments:AndroidFileStore.kt:(previously two full scans per download: pruneIfNeeded + updateSize).</ID>
     <ID>NoComments:AndroidFileStore.kt:Detecting a MIME type happens on every served blob and constructing a Tika</ID>
     <ID>NoComments:AndroidFileStore.kt:Fallback: If move fails, ensure we clean up the temp file</ID>
@@ -25,21 +17,8 @@
     <ID>NoComments:AndroidFileStore.kt:the fresh listing also re-syncs the tracked size in case it drifted.</ID>
     <ID>NoComments:AndroidFileStore.kt:tracked size actually crosses the limit, instead of on every single save;</ID>
     <ID>NoComments:AndroidFileStore.kt:which used to turn every GET/HEAD of an HTML or XML blob into a 500.</ID>
-    <ID>NoComments:ArtiNative.kt:1 when Tor can carry traffic, 0 while still bootstrapping, -1 without a client.</ID>
-    <ID>NoComments:ArtiNative.kt:Binds the SOCKS5 proxy on 127.0.0.1:[port], replacing any previous listener.</ID>
-    <ID>NoComments:ArtiNative.kt:Creates the Tor client (state + cache under [dataDir]) and starts the</ID>
-    <ID>NoComments:ArtiNative.kt:Directory download progress in permille (0..1000), -1 without a client.</ID>
-    <ID>NoComments:ArtiNative.kt:Drops the Tor client so the next [initialize] starts over (fresh circuits).</ID>
-    <ID>NoComments:ArtiNative.kt:JNI bridge to the Arti (Tor in Rust) wrapper built from `tools/arti`</ID>
-    <ID>NoComments:ArtiNative.kt:Launches the onion service, forwarding its [virtualPort] to</ID>
-    <ID>NoComments:ArtiNative.kt:Receives Arti's log lines from the native layer (called by name from Rust).</ID>
-    <ID>NoComments:ArtiNative.kt:Sets Arti's dormant mode: 1 = soft dormant (pauses periodic background tasks and</ID>
-    <ID>NoComments:ArtiNative.kt:Stops the SOCKS5 listener; the Tor client stays alive.</ID>
-    <ID>NoComments:ArtiNative.kt:Stops the onion service; the Tor client stays alive.</ID>
-    <ID>NoComments:ArtiNative.kt:The service's .onion address ("&lt;56 chars&gt;.onion"), read from the client</ID>
     <ID>NoComments:BlobDescriptor.kt:Blob descriptor returned by the Blossom server (BUD-02) and by its list</ID>
     <ID>NoComments:BlobDescriptor.kt:NIP-94 tags for this blob, in the same shape as an event's `tags` array.</ID>
-    <ID>NoComments:BlobPreviews.kt:A picture for the blob no larger than [sizePx] on its longer side, or null when it has none.</ID>
     <ID>NoComments:BlobPreviews.kt:Forgets a deleted blob.</ID>
     <ID>NoComments:BlobPreviews.kt:ImageDecoder also handles HEIF and AVIF; the listener shrinks the</ID>
     <ID>NoComments:BlobPreviews.kt:Remembers blobs that could not be decoded so scrolling does not retry them.</ID>
@@ -90,11 +69,6 @@
     <ID>NoComments:FileStore.kt:Every cached blob, newest first. Does not touch the files, so the LRU order is kept.</ID>
     <ID>NoComments:FileStore.kt:One blob in a store, as listed for the file browser.</ID>
     <ID>NoComments:FileStore.kt:Removes one cached blob. Returns false when it was not there.</ID>
-    <ID>NoComments:FilesScreen.kt:A fitted preview takes the picture's own shape instead of a fixed box.</ID>
-    <ID>NoComments:FilesScreen.kt:A short label for a MIME type, such as "PNG" or "MP4".</ID>
-    <ID>NoComments:FilesScreen.kt:Details Card</ID>
-    <ID>NoComments:FilesScreen.kt:Quick Actions Row</ID>
-    <ID>NoComments:FilesScreen.kt:Show the first frame instead of a black box until play is pressed.</ID>
     <ID>NoComments:PrivateAddressGuardTest.kt:...the guarded one refuses.</ID>
     <ID>NoComments:PrivateAddressGuardTest.kt:Answers every request with "ok", or with a redirect to [target] when set.</ID>
     <ID>NoComments:PrivateAddressGuardTest.kt:Both servers are on loopback, so this blocks on the first hop; it does not</ID>
@@ -103,30 +77,6 @@
     <ID>NoComments:PrivateAddressGuardTest.kt:The unguarded client follows the redirect to the "ok" server...</ID>
     <ID>NoComments:PrivateAddressGuardTest.kt:contract: they run once per network request, redirects included).</ID>
     <ID>NoComments:PrivateAddressGuardTest.kt:prove per-hop checking on its own (that is OkHttp's network-interceptor</ID>
-    <ID>NoComments:ServerUtils.kt:(NAT64) carry an IPv4 address in their last four bytes.</ID>
-    <ID>NoComments:ServerUtils.kt:0.0.0.0/8 "this network"</ID>
-    <ID>NoComments:ServerUtils.kt:100.64.0.0/10 carrier-grade NAT</ID>
-    <ID>NoComments:ServerUtils.kt:192.0.0.0/24 protocol assignments</ID>
-    <ID>NoComments:ServerUtils.kt:198.18.0.0/15 benchmarking</ID>
-    <ID>NoComments:ServerUtils.kt:8 KiB buffer meant ~8x more loop iterations, stream syscalls and digest calls</ID>
-    <ID>NoComments:ServerUtils.kt:::ffff:a.b.c.d (mapped), ::a.b.c.d (compatible) and 64:ff9b::/96</ID>
-    <ID>NoComments:ServerUtils.kt:A body or download was larger than the server is willing (or has room) to</ID>
-    <ID>NoComments:ServerUtils.kt:A mirror fetch reached an address on the device or the local network (SSRF guard).</ID>
-    <ID>NoComments:ServerUtils.kt:BUD-01 feature discovery: an `OPTIONS` answer for one endpoint, listing exactly</ID>
-    <ID>NoComments:ServerUtils.kt:Binds and immediately releases [port] to check whether it is free. The probe</ID>
-    <ID>NoComments:ServerUtils.kt:Blossom clients are web apps as often as native ones, so every response of the</ID>
-    <ID>NoComments:ServerUtils.kt:Browsers hide response headers from scripts unless exposed: `Allow` is</ID>
-    <ID>NoComments:ServerUtils.kt:Downloads and uploads are copied (and hashed) in chunks of this size. The old</ID>
-    <ID>NoComments:ServerUtils.kt:First non-loopback IPv4 address of the device, so the UI can tell the user at</ID>
-    <ID>NoComments:ServerUtils.kt:Notification channel shared by both servers' port-in-use errors.</ID>
-    <ID>NoComments:ServerUtils.kt:Notification identifiers for the port-in-use errors, one per server.</ID>
-    <ID>NoComments:ServerUtils.kt:OkHttp network interceptor that refuses to talk to [isNonPublic] addresses. As a</ID>
-    <ID>NoComments:ServerUtils.kt:True for addresses a server-side fetch must not reach (BUD-04 security</ID>
-    <ID>NoComments:ServerUtils.kt:True when this failure (or any of its causes) is a timeout. OkHttp surfaces its</ID>
-    <ID>NoComments:ServerUtils.kt:fc00::/7 unique local addresses.</ID>
-    <ID>NoComments:ServerUtils.kt:multicast, reserved and broadcast</ID>
-    <ID>NoComments:ServerUtils.kt:needed for BUD-01 feature discovery and `X-Reason` to show errors.</ID>
-    <ID>NoComments:ServerUtils.kt:per blob than necessary, which is CPU time (battery) spent per megabyte.</ID>
     <ID>NoComments:Settings.kt:Hex pubkeys allowed to upload to the Blossom server.</ID>
     <ID>NoComments:Settings.kt:Public URL of this server, used in returned blob descriptors when set.</ID>
     <ID>NoComments:Settings.kt:The onion service runs only while the Blossom server it points at is enabled.</ID>
@@ -172,7 +122,5 @@
     <ID>NoComments:UploadStore.kt:each other or the tracked size.</ID>
     <ID>NoComments:UploadStore.kt:is not used for eviction, and keeping it stable makes it easier to see</ID>
     <ID>NoComments:UploadStore.kt:when a blob was received.</ID>
-    <ID>ReturnCount:BlobPreviews.kt:BlobPreviews$suspend fun thumbnail: ImageBitmap?</ID>
-    <ID>TooManyFunctions:ArtiNative.kt:ArtiNative</ID>
   </CurrentIssues>
 </SmellBaseline>

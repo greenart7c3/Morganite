@@ -67,27 +67,27 @@ object BlobPreviews {
 
     fun cachedThumbnail(hash: String, sizePx: Int): ImageBitmap? = bitmaps.get(key(hash, sizePx))
 
-    /** A picture for the blob no larger than [sizePx] on its longer side, or null when it has none. */
     suspend fun thumbnail(hash: String, file: File, mimeType: String, sizePx: Int): ImageBitmap? {
         val key = key(hash, sizePx)
         bitmaps.get(key)?.let { return it }
         if (key in failed) return null
-        val bitmap = withContext(Dispatchers.IO) {
-            runCatching {
-                when (kindOf(mimeType)) {
-                    BlobKind.IMAGE -> decodeImage(file, sizePx)
-                    BlobKind.VIDEO -> videoFrame(file, sizePx)
-                    BlobKind.AUDIO -> albumArt(file, sizePx)
-                    else -> null
-                }
-            }.getOrNull()
-        }
-        if (bitmap == null) {
+        val bitmap = withContext(Dispatchers.IO) { decodePreviewBitmap(file, mimeType, sizePx) }
+        return if (bitmap == null) {
             failed += key
-            return null
+            null
+        } else {
+            bitmap.asImageBitmap().also { bitmaps.put(key, it) }
         }
-        return bitmap.asImageBitmap().also { bitmaps.put(key, it) }
     }
+
+    private fun decodePreviewBitmap(file: File, mimeType: String, sizePx: Int): Bitmap? = runCatching {
+        when (kindOf(mimeType)) {
+            BlobKind.IMAGE -> decodeImage(file, sizePx)
+            BlobKind.VIDEO -> videoFrame(file, sizePx)
+            BlobKind.AUDIO -> albumArt(file, sizePx)
+            else -> null
+        }
+    }.getOrNull()
 
     /** The first [maxChars] characters of a text blob. */
     suspend fun textSnippet(file: File, maxChars: Int = 4000): String? = withContext(Dispatchers.IO) {
