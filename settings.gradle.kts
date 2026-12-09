@@ -13,13 +13,27 @@ pluginManagement {
 }
 plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+    id("com.vitorpamplona.magpie") version "0.2.3"
 }
+
+magpie {
+    frozenLock.set(
+        providers.gradleProperty("magpie.frozenLock")
+            .orElse(providers.environmentVariable("CI"))
+            .map { it.toBoolean() }
+            .orElse(false),
+    )
+    group("com.vitorpamplona.crypto")
+    group("com.vitorpamplona.schnorr256k1")
+    group("com.vitorpamplona.negentropy")
+    group("com.vitorpamplona.quartz")
+}
+
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
         mavenCentral()
-        maven { url = uri("https://jitpack.io") }
     }
 }
 

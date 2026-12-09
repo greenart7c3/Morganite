@@ -9,12 +9,12 @@ import com.greenart7c3.morganite.data.ServerController
 import com.greenart7c3.morganite.data.SettingsStore
 import com.greenart7c3.morganite.models.Settings
 import com.greenart7c3.morganite.tor.TorManager
+import java.io.File
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
-import java.io.File
 
 internal class FakeSettingsStore(initial: Settings = Settings()) : SettingsStore {
     private val _settings = MutableStateFlow(initial)

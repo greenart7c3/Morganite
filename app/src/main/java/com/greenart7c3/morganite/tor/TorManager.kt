@@ -3,6 +3,9 @@ package com.greenart7c3.morganite.tor
 import com.greenart7c3.morganite.Morganite
 import com.greenart7c3.morganite.blossom.BLOSSOM_SERVER_PORT
 import com.greenart7c3.morganite.logs.MorganiteLog
+import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,9 +19,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
-import java.net.InetAddress
-import java.net.ServerSocket
 
 object TorManager {
     private const val BOOTSTRAP_POLL_MS = 500L

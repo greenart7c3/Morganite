@@ -3,14 +3,14 @@ package com.greenart7c3.morganite.service
 import android.content.Context
 import com.greenart7c3.morganite.Morganite
 import com.greenart7c3.morganite.logs.MorganiteLog
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import org.apache.tika.Tika
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.apache.tika.Tika
 
 class AndroidFileStore(
     context: Context,

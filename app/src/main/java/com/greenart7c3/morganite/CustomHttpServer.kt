@@ -29,11 +29,11 @@ import io.ktor.server.routing.head
 import io.ktor.server.routing.options
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
-import java.io.File
 
 const val SERVER_PORT = 24242
 
@@ -190,11 +190,12 @@ class CustomHttpServer(
         val fetchedFromHint = xsServers.any { server ->
             blobFetcher.tryFetchAndSave(server, target.hash, target.extension)
         }
-        val fetched = fetchedFromHint || authorPubkeys.any { pubkey ->
-            fetchAuthorServers(pubkey).any { server ->
-                blobFetcher.tryFetchAndSave(server, target.hash, target.extension)
+        val fetched = fetchedFromHint ||
+            authorPubkeys.any { pubkey ->
+                fetchAuthorServers(pubkey).any { server ->
+                    blobFetcher.tryFetchAndSave(server, target.hash, target.extension)
+                }
             }
-        }
         return if (fetched) localLookup(target.hash)?.takeIf { it.exists() } else null
     }
 

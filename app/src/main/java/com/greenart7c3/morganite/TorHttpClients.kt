@@ -3,6 +3,9 @@ package com.greenart7c3.morganite
 import com.greenart7c3.morganite.data.SettingsStore
 import com.greenart7c3.morganite.logs.MorganiteLog
 import com.greenart7c3.morganite.tor.TorManager
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -10,9 +13,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
-import java.net.InetSocketAddress
-import java.net.Proxy
-import java.util.concurrent.TimeUnit
 
 private const val TOR_CONNECT_TIMEOUT_MS = 60_000L
 private const val TOR_READ_TIMEOUT_MS = 60_000L

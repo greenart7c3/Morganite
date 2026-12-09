@@ -1,6 +1,8 @@
 package com.greenart7c3.morganite.tools.unused
 
+import org.jetbrains.kotlin.CoreEnvironmentDeprecation
 import org.jetbrains.kotlin.K1Deprecation
+import org.jetbrains.kotlin.cli.create
 import org.jetbrains.kotlin.cli.jvm.compiler.EnvironmentConfigFiles
 import org.jetbrains.kotlin.cli.jvm.compiler.KotlinCoreEnvironment
 import org.jetbrains.kotlin.com.intellij.openapi.util.Disposer
@@ -38,13 +40,13 @@ class Finding(val path: String, val line: Int, val message: String) {
     override fun toString() = "$path:$line: $message"
 }
 
-@OptIn(K1Deprecation::class)
+@OptIn(K1Deprecation::class, CoreEnvironmentDeprecation::class)
 class UnusedCodeAnalyzer {
     private val disposable = Disposer.newDisposable()
     private val factory = KtPsiFactory(
         KotlinCoreEnvironment.createForProduction(
             disposable,
-            CompilerConfiguration(),
+            CompilerConfiguration.create(),
             EnvironmentConfigFiles.JVM_CONFIG_FILES,
         ).project,
         markGenerated = false,

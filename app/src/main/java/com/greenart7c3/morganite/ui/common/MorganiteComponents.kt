@@ -239,8 +239,6 @@ fun copyToClipboard(context: Context, text: String) {
     Toast.makeText(context, R.string.file_copied, Toast.LENGTH_SHORT).show()
 }
 
-fun formatBytes(context: Context, bytes: Long): String =
-    Formatter.formatShortFileSize(context, bytes.coerceAtLeast(0L))
+fun formatBytes(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes.coerceAtLeast(0L))
 
-fun formatShortPubkey(pubkey: String): String =
-    if (pubkey.length > 18) "${pubkey.take(10)}…${pubkey.takeLast(6)}" else pubkey
+fun formatShortPubkey(pubkey: String): String = if (pubkey.length > 18) "${pubkey.take(10)}…${pubkey.takeLast(6)}" else pubkey

@@ -13,7 +13,7 @@ plugins {
 android {
     namespace = "com.greenart7c3.morganite"
     compileSdk {
-        version = release(36)
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
@@ -116,7 +116,7 @@ fun detektVariantClasspath(detektTaskName: String): List<Any>? {
 }
 
 tasks.withType<dev.detekt.gradle.Detekt>().configureEach {
-    detektVariantClasspath(name)?.let { classpath.setFrom(it) }
+    detektVariantClasspath(name)?.let { libraries.setFrom(it) }
 }
 tasks.withType<dev.detekt.gradle.DetektCreateBaselineTask>().configureEach {
     detektVariantClasspath(name)?.let { classpath.setFrom(it) }

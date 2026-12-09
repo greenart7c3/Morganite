@@ -3,9 +3,10 @@ package com.greenart7c3.morganite
 import com.greenart7c3.morganite.data.SettingsStore
 import com.greenart7c3.morganite.logs.MorganiteLog
 import com.vitorpamplona.quartz.nip01Core.relay.client.NostrClient
-import com.vitorpamplona.quartz.nip01Core.relay.client.accessories.downloadFirstEvent
+import com.vitorpamplona.quartz.nip01Core.relay.client.accessories.fetchFirst
 import com.vitorpamplona.quartz.nip01Core.relay.filters.Filter
 import com.vitorpamplona.quartz.nip01Core.relay.normalizer.NormalizedRelayUrl
+import com.vitorpamplona.quartz.nip01Core.relay.normalizer.isDialableFromOthers
 import com.vitorpamplona.quartz.nip01Core.relay.sockets.okhttp.BasicOkHttpWebSocket
 import com.vitorpamplona.quartz.nip65RelayList.AdvertisedRelayListEvent
 import com.vitorpamplona.quartz.nipB7Blossom.BlossomServersEvent
@@ -33,7 +34,7 @@ internal class AuthorServerLookup(
             if (needsTor) torClients.ensureTorReady()
             val inboxRelays = fetchInboxRelays(pubkey)
             val queryRelays = (inboxRelays + fallbackRelays).distinct()
-            val event = nostrClient.downloadFirstEvent(
+            val event = nostrClient.fetchFirst(
                 filters = queryRelays.associateWith {
                     listOf(
                         Filter(
@@ -58,7 +59,7 @@ internal class AuthorServerLookup(
 
     private suspend fun fetchInboxRelays(pubkey: String): List<NormalizedRelayUrl> {
         MorganiteLog.d(Morganite.TAG, "Fetching inbox relays for $pubkey")
-        val event = nostrClient.downloadFirstEvent(
+        val event = nostrClient.fetchFirst(
             filters = fallbackRelays.associateWith {
                 listOf(
                     Filter(
@@ -69,7 +70,7 @@ internal class AuthorServerLookup(
                 )
             },
         )
-        val relays = (event as? AdvertisedRelayListEvent)?.readRelaysNorm() ?: emptyList()
+        val relays = (event as? AdvertisedRelayListEvent)?.allReadRelaysNorm()?.filter { it.isDialableFromOthers() } ?: emptyList()
         MorganiteLog.d(Morganite.TAG, "Found ${relays.size} inbox relays for $pubkey")
         return relays
     }

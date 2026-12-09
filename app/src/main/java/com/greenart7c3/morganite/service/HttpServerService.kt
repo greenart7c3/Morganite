@@ -15,9 +15,7 @@ import com.greenart7c3.morganite.R
 
 class HttpServerService : Service() {
 
-    override fun onBind(intent: Intent?): IBinder? {
-        return null
-    }
+    override fun onBind(intent: Intent?): IBinder? = null
 
     private fun createNotification(): Notification {
         val notificationManager = NotificationManagerCompat.from(this)

@@ -11,6 +11,7 @@ import com.greenart7c3.morganite.ui.home.HomeViewModel
 import com.greenart7c3.morganite.ui.logs.LogLevelFilter
 import com.greenart7c3.morganite.ui.logs.LogsViewModel
 import com.greenart7c3.morganite.ui.settings.SettingsViewModel
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -24,7 +25,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ViewModelsTest {

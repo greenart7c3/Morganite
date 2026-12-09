@@ -73,10 +73,10 @@ import com.greenart7c3.morganite.ui.common.CopyIconButton
 import com.greenart7c3.morganite.ui.common.SectionCard
 import com.greenart7c3.morganite.ui.common.copyToClipboard
 import com.greenart7c3.morganite.ui.common.formatShortPubkey
-import kotlinx.coroutines.flow.Flow
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.flow.Flow
 
 @Composable
 internal fun BlobDetailDialog(

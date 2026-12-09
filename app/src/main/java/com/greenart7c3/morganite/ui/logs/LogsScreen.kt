@@ -60,10 +60,10 @@ import com.greenart7c3.morganite.R
 import com.greenart7c3.morganite.data.LogItem
 import com.greenart7c3.morganite.ui.LocalLogRepository
 import com.greenart7c3.morganite.ui.theme.LocalMorganiteColors
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 fun LogsScreen(

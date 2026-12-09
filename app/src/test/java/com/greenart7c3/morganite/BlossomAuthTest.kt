@@ -11,15 +11,15 @@ import com.greenart7c3.morganite.blossom.blobUrlsForServerHint
 import com.greenart7c3.morganite.blossom.checkBlossomAuth
 import com.greenart7c3.morganite.blossom.declaredMimeType
 import com.greenart7c3.morganite.blossom.decodeUtf8Strict
+import com.greenart7c3.morganite.blossom.normalizePubkeyHex
 import com.greenart7c3.morganite.blossom.parseListQuery
 import com.greenart7c3.morganite.blossom.parseMirrorSources
-import com.greenart7c3.morganite.blossom.normalizePubkeyHex
 import com.greenart7c3.morganite.blossom.serverTagMatches
 import com.greenart7c3.morganite.models.BlobDescriptor
+import java.net.InetAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.net.InetAddress
 
 class BlossomAuthTest {
     private val pubkey = "a".repeat(64)

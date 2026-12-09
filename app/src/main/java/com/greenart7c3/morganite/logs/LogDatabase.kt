@@ -13,17 +13,15 @@ abstract class LogDatabase : RoomDatabase() {
         @Volatile
         private var instance: LogDatabase? = null
 
-        fun getInstance(context: Context): LogDatabase {
-            return instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    LogDatabase::class.java,
-                    "logs.db",
-                )
-                    .fallbackToDestructiveMigration(true)
-                    .build()
-                    .also { instance = it }
-            }
+        fun getInstance(context: Context): LogDatabase = instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(
+                context.applicationContext,
+                LogDatabase::class.java,
+                "logs.db",
+            )
+                .fallbackToDestructiveMigration(true)
+                .build()
+                .also { instance = it }
         }
     }
 }

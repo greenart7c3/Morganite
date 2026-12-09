@@ -1,5 +1,8 @@
 package com.greenart7c3.morganite
 
+import java.net.InetAddress
+import java.net.ServerSocket
+import kotlin.concurrent.thread
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -8,9 +11,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.net.InetAddress
-import java.net.ServerSocket
-import kotlin.concurrent.thread
 
 class PrivateAddressGuardTest {
     private lateinit var server: ServerSocket
@@ -21,7 +21,8 @@ class PrivateAddressGuardTest {
             val client = runCatching { socket.accept() }.getOrNull() ?: break
             client.use {
                 val reader = it.getInputStream().bufferedReader()
-                while (reader.readLine()?.isNotEmpty() == true) Unit
+                while (reader.readLine()?.isNotEmpty() == true) {
+                }
                 val response = if (redirectTarget == null) {
                     "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
                 } else {

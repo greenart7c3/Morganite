@@ -6,8 +6,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.response.appendIfAbsent
 import io.ktor.server.response.respond
-import okhttp3.Interceptor
-import okhttp3.Response
 import java.io.IOException
 import java.net.BindException
 import java.net.Inet4Address
@@ -18,6 +16,8 @@ import java.net.NetworkInterface
 import java.net.Proxy
 import java.net.ServerSocket
 import java.net.SocketTimeoutException
+import okhttp3.Interceptor
+import okhttp3.Response
 
 internal const val PORT_IN_USE_CHANNEL_ID = "ServerErrorsChannel"
 internal const val CACHE_PORT_IN_USE_NOTIFICATION_ID = 2

@@ -9,11 +9,11 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.scale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.max
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 enum class BlobKind { IMAGE, VIDEO, AUDIO, TEXT, OTHER }
 
@@ -146,7 +146,10 @@ object BlobPreviews {
             retriever.setDataSource(file.path)
             return block(retriever)
         } finally {
-            runCatching { retriever.release() }
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
         }
     }
 

@@ -18,13 +18,13 @@ import io.ktor.server.response.appendIfAbsent
 import io.ktor.server.response.respond
 import io.ktor.server.response.respondText
 import io.ktor.utils.io.jvm.javaio.toInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.apache.tika.Tika
 import org.apache.tika.mime.MimeTypes
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.security.MessageDigest
 
 private const val STORAGE_TAG = "BlossomServer"
 private const val HEADER_REASON = "X-Reason"
