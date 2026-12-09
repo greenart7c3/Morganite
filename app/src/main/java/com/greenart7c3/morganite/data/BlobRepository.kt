@@ -76,7 +76,7 @@ class AppBlobRepository(
         }
         .flowOn(Dispatchers.IO)
 
-    override fun observeReportCount(hash: String): Flow<Int> = blossomDatabase.uploadDao().observeReportCount(hash)
+    override fun observeReportCount(hash: String): Flow<Int> = blossomDatabase.reportDao().observeReportCount(hash)
 
     override suspend fun deleteBlob(blob: BrowsedBlob) {
         when (blob.source) {
@@ -93,7 +93,7 @@ class AppBlobRepository(
     override fun detectMimeType(file: File): String = fileStore.detectMimeType(file)
 
     private suspend fun deleteUploadedBlobRowsBeforeFile(hash: String) {
-        blossomDatabase.uploadDao().deleteBlob(hash)
+        blossomDatabase.deleteBlob(hash)
         uploadStore.delete(hash)
     }
 }

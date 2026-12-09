@@ -4,16 +4,12 @@
   <CurrentIssues>
     <ID>ComplexCondition:FilesScreen.kt:kind == BlobKind.VIDEO || kind == BlobKind.AUDIO || (image == null &amp;&amp; kind == BlobKind.TEXT)</ID>
     <ID>ComplexCondition:ServerUtils.kt:isAnyLocalAddress || isLoopbackAddress || isLinkLocalAddress || isSiteLocalAddress || isMulticastAddress</ID>
-    <ID>CyclomaticComplexMethod:BlossomServer.kt:BlossomServer$private suspend fun handlePostBlob</ID>
     <ID>CyclomaticComplexMethod:FilesScreen.kt:@Composable private fun BlobThumbnail</ID>
     <ID>CyclomaticComplexMethod:FilesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FilesScreen</ID>
     <ID>CyclomaticComplexMethod:ServerUtils.kt:private fun isNonPublicIpv4: Boolean</ID>
-    <ID>LongMethod:BlossomServer.kt:BlossomServer$@OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class) private fun startKtorServer: EmbeddedServer&lt;CIOApplicationEngine, CIOApplicationEngine.Configuration&gt;</ID>
-    <ID>LongMethod:BlossomServer.kt:BlossomServer$private suspend fun handlePostBlob</ID>
     <ID>LongMethod:FilesScreen.kt:@Composable private fun BlobThumbnail</ID>
     <ID>LongMethod:FilesScreen.kt:@OptIn(ExperimentalMaterial3Api::class) @Composable fun FilesScreen</ID>
     <ID>LongMethod:FilesScreen.kt:@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class) @Composable private fun BlobDetailDialog</ID>
-    <ID>NestedBlockDepth:BlossomServer.kt:BlossomServer$private suspend fun handlePostBlob</ID>
     <ID>NoComments:AndroidFileStore.kt:(previously two full scans per download: pruneIfNeeded + updateSize).</ID>
     <ID>NoComments:AndroidFileStore.kt:Detecting a MIME type happens on every served blob and constructing a Tika</ID>
     <ID>NoComments:AndroidFileStore.kt:Fallback: If move fails, ensure we clean up the temp file</ID>
@@ -69,15 +65,6 @@
     <ID>NoComments:BlossomAuth.kt:Validates the tag/time rules of a Blossom authorization event against the</ID>
     <ID>NoComments:BlossomAuth.kt:[status] is the HTTP status to answer with, [reason] goes into `X-Reason`.</ID>
     <ID>NoComments:BlossomAuthTest.kt:blossom: URIs need a lowercase hash and an extension.</ID>
-    <ID>NoComments:BlossomDatabase.kt:A NIP-56 report (BUD-09) about one of the stored blobs. One event can name</ID>
-    <ID>NoComments:BlossomDatabase.kt:Adds an owner row unless that owner already has one (keeps its `uploaded`).</ID>
-    <ID>NoComments:BlossomDatabase.kt:BUD-12 paging. Rows often share an `uploaded` second, so the order is total:</ID>
-    <ID>NoComments:BlossomDatabase.kt:Blossom server metadata. Kept in its own database (instead of joining the log</ID>
-    <ID>NoComments:BlossomDatabase.kt:Drops a blob from the database entirely: every owner and every report.</ID>
-    <ID>NoComments:BlossomDatabase.kt:Every owner row, for the file browser. Re-emits whenever an upload is added or removed.</ID>
-    <ID>NoComments:BlossomDatabase.kt:One owner of one stored blob. A blob may be uploaded by several pubkeys, so the</ID>
-    <ID>NoComments:BlossomDatabase.kt:The page after the cursor row (`cursorUploaded`, `cursorSha256`), excluding it.</ID>
-    <ID>NoComments:BlossomDatabase.kt:`uploaded` then `sha256`, both descending. A negative limit means no limit.</ID>
     <ID>NoComments:BlossomRequests.kt:"ASCII whitespace" as used by BUD-13 (the WHATWG definition).</ID>
     <ID>NoComments:BlossomRequests.kt:A `blossom:` URI (BUD-10): server hints ([servers], `xs`), author pubkeys</ID>
     <ID>NoComments:BlossomRequests.kt:Decodes [bytes] as UTF-8, returning null for invalid UTF-8 instead of replacing it.</ID>
@@ -94,88 +81,6 @@
     <ID>NoComments:BlossomRequests.kt:Unknown parameters are hints this server does not use.</ID>
     <ID>NoComments:BlossomRequests.kt:[status] is 400 for a malformed list, 409 for a `blossom:` URI naming another blob.</ID>
     <ID>NoComments:BlossomRequests.kt:blossom:&lt;sha256&gt;.&lt;ext&gt;[?params] (BUD-10). The extension is mandatory.</ID>
-    <ID>NoComments:BlossomServer.kt:(the BUD-10 default for unknown types).</ID>
-    <ID>NoComments:BlossomServer.kt:...and answers the methods it does not support with 405 and the</ID>
-    <ID>NoComments:BlossomServer.kt:A Blossom server (BUD-01/02/04/05/06/08/09/11/12/13, resolving BUD-10 URIs and</ID>
-    <ID>NoComments:BlossomServer.kt:A chunked body has no Content-Length to check up front.</ID>
-    <ID>NoComments:BlossomServer.kt:A report is one signed event; real ones are a few hundred bytes.</ID>
-    <ID>NoComments:BlossomServer.kt:A request body hashed into a temp file by [receiveBlob].</ID>
-    <ID>NoComments:BlossomServer.kt:Already stored: no need to fetch, only record the new owner.</ID>
-    <ID>NoComments:BlossomServer.kt:Always build a fresh engine: a CIO engine that was stopped does not bind</ID>
-    <ID>NoComments:BlossomServer.kt:An existing blob keeps the type recorded when it was first stored, so</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-01 feature discovery: every endpoint answers OPTIONS with</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-01: Access-Control-Allow-Origin on *all* responses, including the</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-01: signal Range support on HEAD.</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-02 `PUT /upload` and BUD-05 `PUT /media` (stored as-is). The body is</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-02/04/13: 201 Created with the descriptor for a new blob, 200 OK for an existing one.</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-02: the url MUST carry a file extension; `.bin` when the type has none</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-03 server lists of the as authors (fetched only if</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-04 `PUT /mirror` (legacy; BUD-13 `POST /&lt;sha256&gt;` replaces it): the</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-04 says `{"url": ...}`, but nak sends the Go default `{"URL": ...}`,</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-06 upload check: tells the client up front whether an upload would be</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-09 report: stores a NIP-56 (kind 1984) report about one or more blobs.</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-09: a landing page with the rules that affect reports.</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-10 resolution: the xs server hints first, then the</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-10 xs/as proxy hints (which fill the cache, not the uploads).</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-11: the token's x tags must name the X-SHA-256 hash.</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-11: the x tag is required here; its hash is only known after the download.</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-12 list: descriptors of the blobs a pubkey owns, newest first, with</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-13 `POST /&lt;sha256&gt;`: mirror the blob from the sources listed in the body</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-13 `PUT /&lt;sha256&gt;`: an upload named by its hash. The token must cover the</ID>
-    <ID>NoComments:BlossomServer.kt:BUD-13 adds PUT (upload) and POST (mirror) to the blob path.</ID>
-    <ID>NoComments:BlossomServer.kt:Blobs: the upload store first, then the download cache, then the</ID>
-    <ID>NoComments:BlossomServer.kt:Body cap for `POST /&lt;sha256&gt;` source lists and `PUT /mirror` JSON.</ID>
-    <ID>NoComments:BlossomServer.kt:Chunked bodies have no Content-Length, so the read itself is bounded too.</ID>
-    <ID>NoComments:BlossomServer.kt:Content-Type to serve a local blob with: the type recorded at upload time, if any.</ID>
-    <ID>NoComments:BlossomServer.kt:Deletes the caller's ownership; the file goes away with the last owner.</ID>
-    <ID>NoComments:BlossomServer.kt:Detecting MIME types happens on every stored blob; a Tika instance loads the</ID>
-    <ID>NoComments:BlossomServer.kt:Fetches one candidate URL; true once the blob is stored.</ID>
-    <ID>NoComments:BlossomServer.kt:Health check</ID>
-    <ID>NoComments:BlossomServer.kt:Lenient UTF-8 (JSON bodies); POST /&lt;sha256&gt; decodes strictly instead.</ID>
-    <ID>NoComments:BlossomServer.kt:Lowercased once so the comparison with the event and the query agree.</ID>
-    <ID>NoComments:BlossomServer.kt:Methods each endpoint supports, advertised on OPTIONS (BUD-01).</ID>
-    <ID>NoComments:BlossomServer.kt:Moves a hashed temp file into the upload store and records [pubkey] as an owner.</ID>
-    <ID>NoComments:BlossomServer.kt:NIP-56 report event kind (BUD-09).</ID>
-    <ID>NoComments:BlossomServer.kt:Port the Blossom server listens on, next to the cache on [com.greenart7c3.morganite.SERVER_PORT].</ID>
-    <ID>NoComments:BlossomServer.kt:Probing the port up front lets us fail with a readable message instead.</ID>
-    <ID>NoComments:BlossomServer.kt:Public URL of a blob: the configured base URL when the user set one (the</ID>
-    <ID>NoComments:BlossomServer.kt:Reads the request body once, hashing and writing it to [tempFile] in the</ID>
-    <ID>NoComments:BlossomServer.kt:Reads the whole body, stopping with SizeLimitExceededException once it</ID>
-    <ID>NoComments:BlossomServer.kt:Records [pubkey] as an owner of a stored blob. An owner that already had it</ID>
-    <ID>NoComments:BlossomServer.kt:Registers a 405 handler on [path] for every common method not in [allowed].</ID>
-    <ID>NoComments:BlossomServer.kt:Remote sources only go in the body of POST /&lt;sha256&gt;.</ID>
-    <ID>NoComments:BlossomServer.kt:Replacing the reporter's previous report keeps one row per reporter</ID>
-    <ID>NoComments:BlossomServer.kt:Reports kept per blob, so random keys cannot grow the database forever.</ID>
-    <ID>NoComments:BlossomServer.kt:Request content type when the client sent a real one, Tika's guess otherwise.</ID>
-    <ID>NoComments:BlossomServer.kt:Result of storing a blob: [created] is false when the blob was already here (BUD-02 200 vs 201).</ID>
-    <ID>NoComments:BlossomServer.kt:Stops with SizeLimitExceededException once the body passes [maxBytes].</ID>
-    <ID>NoComments:BlossomServer.kt:Streams the request body to a temp file while hashing it, bounded by the free</ID>
-    <ID>NoComments:BlossomServer.kt:The CIO engine binds from an internal coroutine, where a BindException</ID>
-    <ID>NoComments:BlossomServer.kt:The origin's Content-Type describes the blob (BUD-04 SHOULD).</ID>
-    <ID>NoComments:BlossomServer.kt:The origin's Content-Type describes the blob; the request's only</ID>
-    <ID>NoComments:BlossomServer.kt:Type recorded for a stored blob, or detected when there is no record.</ID>
-    <ID>NoComments:BlossomServer.kt:URL of a stored upload for the file browser, using this device's LAN address.</ID>
-    <ID>NoComments:BlossomServer.kt:Validates the `Authorization` header for [verb] and returns the auth event,</ID>
-    <ID>NoComments:BlossomServer.kt:and blob; only a new reporter counts against the per-blob cap.</ID>
-    <ID>NoComments:BlossomServer.kt:are set by respondOptions, and appendIfAbsent would let a default</ID>
-    <ID>NoComments:BlossomServer.kt:describes the source list (BUD-13).</ID>
-    <ID>NoComments:BlossomServer.kt:every owner gets the same descriptor.</ID>
-    <ID>NoComments:BlossomServer.kt:exactly the methods it supports.</ID>
-    <ID>NoComments:BlossomServer.kt:its port again when it is restarted, it only reports ApplicationStarted.</ID>
-    <ID>NoComments:BlossomServer.kt:javax.xml.stream class on Android (NoClassDefFoundError).</ID>
-    <ID>NoComments:BlossomServer.kt:ones Ktor produces itself (unmatched routes, exceptions). Only headers</ID>
-    <ID>NoComments:BlossomServer.kt:passes [maxBytes]. Blocking: run on Dispatchers.IO.</ID>
-    <ID>NoComments:BlossomServer.kt:routes (GET /upload used to be read as a blob path).</ID>
-    <ID>NoComments:BlossomServer.kt:runCatching also catches Errors: Tika's XML detection hits a missing</ID>
-    <ID>NoComments:BlossomServer.kt:same list in `Allow`, instead of falling through to the blob</ID>
-    <ID>NoComments:BlossomServer.kt:same pass over the data. Runs on Dispatchers.IO: both the channel read and</ID>
-    <ID>NoComments:BlossomServer.kt:set here win over them.</ID>
-    <ID>NoComments:BlossomServer.kt:so accept both spellings.</ID>
-    <ID>NoComments:BlossomServer.kt:that are the same everywhere go here: the per-endpoint method lists</ID>
-    <ID>NoComments:BlossomServer.kt:the file write block.</ID>
-    <ID>NoComments:BlossomServer.kt:the hints did not have it, as that needs relays).</ID>
-    <ID>NoComments:BlossomServer.kt:whole registry, so build it once (same as the cache's FileStore).</ID>
-    <ID>NoComments:BlossomServer.kt:would escape as an unhandled coroutine exception and kill the process.</ID>
     <ID>NoComments:Color.kt:Dark theme — Morganite Obsidian &amp; Rose</ID>
     <ID>NoComments:Color.kt:Light theme — Morganite Blush &amp; Porcelain</ID>
     <ID>NoComments:Color.kt:Semantic status &amp; terminal colors</ID>
@@ -268,9 +173,6 @@
     <ID>NoComments:UploadStore.kt:is not used for eviction, and keeping it stable makes it easier to see</ID>
     <ID>NoComments:UploadStore.kt:when a blob was received.</ID>
     <ID>ReturnCount:BlobPreviews.kt:BlobPreviews$suspend fun thumbnail: ImageBitmap?</ID>
-    <ID>ReturnCount:BlossomServer.kt:BlossomServer$private suspend fun handlePostBlob</ID>
-    <ID>ReturnCount:BlossomServer.kt:BlossomServer$private suspend fun receiveBlob: ReceivedBlob?</ID>
     <ID>TooManyFunctions:ArtiNative.kt:ArtiNative</ID>
-    <ID>TooManyFunctions:BlossomDatabase.kt:UploadDao</ID>
   </CurrentIssues>
 </SmellBaseline>

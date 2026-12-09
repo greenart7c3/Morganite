@@ -128,11 +128,12 @@ class ArchitectureTest {
         val databaseClasses = setOf(
             "com.greenart7c3.morganite.blossom.BlossomDatabase",
             "com.greenart7c3.morganite.blossom.UploadDao",
+            "com.greenart7c3.morganite.blossom.ReportDao",
             "com.greenart7c3.morganite.logs.LogDatabase",
             "com.greenart7c3.morganite.logs.LogDao",
         )
 
-        val databaseOrDaoCall = Regex("""\.(uploadDao|logDao)\(|\b(blossomDatabase|logDatabase)\b|\b(BlossomDatabase|LogDatabase)\.getInstance\(""")
+        val databaseOrDaoCall = Regex("""\.(uploadDao|reportDao|logDao)\(|\b(blossomDatabase|logDatabase)\b|\b(BlossomDatabase|LogDatabase)\.getInstance\(""")
 
         val morganiteInstanceAccess = Regex("""\bMorganite\.instance\b""")
 
