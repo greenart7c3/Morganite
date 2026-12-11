@@ -22,6 +22,7 @@ import com.greenart7c3.morganite.service.AndroidFileStore
 import com.greenart7c3.morganite.service.AndroidPortInUseNotifier
 import com.greenart7c3.morganite.service.HttpServerService
 import com.greenart7c3.morganite.tor.TorManager
+import com.greenart7c3.morganite.ui.files.BlobPreviews
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,7 @@ class Morganite : Application() {
         val logDatabase = LogDatabase.getInstance(this)
         MorganiteLog.install(logDatabase, scope)
         TorManager.install(filesDir, dataDir, scope)
+        BlobPreviews.install(cacheDir, scope)
         MorganiteLog.d(TAG, "onCreate")
 
         val settingsManager = SettingsManager(this)
@@ -70,11 +72,23 @@ class Morganite : Application() {
         val httpServer = CustomHttpServer(fileStore, settingsManager, scope, portInUseNotifier)
         val blossomServer = BlossomServer(uploadStore, httpServer, blossomDatabase, settingsManager, portInUseNotifier)
 
-        serverController = AppServerController(httpServer, blossomServer, uploadStore, settingsManager, scope)
+        serverController = AppServerController(
+            httpServer = httpServer,
+            blossomServer = blossomServer,
+            uploadStore = uploadStore,
+            settingsStore = settingsManager,
+            scope = scope,
+            onCacheCleared = BlobPreviews::retainOnly,
+        )
         blobRepository = AppBlobRepository(blossomDatabase, uploadStore, fileStore, blossomServer::urlFor)
 
         serverController.startServers()
         observeBlossomEnabledToggle(httpServer, blossomServer, settingsManager)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        BlobPreviews.trimMemory(level)
     }
 
     private fun observeBlossomEnabledToggle(

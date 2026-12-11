@@ -1,9 +1,10 @@
 package com.greenart7c3.morganite.ui.files
 
+import android.content.Context
 import android.text.format.Formatter
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +35,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,16 +43,16 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -69,9 +69,20 @@ import com.greenart7c3.morganite.R
 import com.greenart7c3.morganite.data.BlobSource
 import com.greenart7c3.morganite.data.BrowsedBlob
 import com.greenart7c3.morganite.ui.LocalBlobRepository
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
-internal const val THUMBNAIL_PX = 320
-internal const val PREVIEW_PX = 1440
+private const val SUMMARY_ITEM_KEY = "__summary__"
+private const val CONTENT_TYPE_SUMMARY = "summary"
+private const val CONTENT_TYPE_BLOB = "blob"
+private const val TEXT_THUMBNAIL_MAX_CHARS = 300
+private const val MIME_BATCH_INTERVAL_NS = 150_000_000L
+
+private val CellShape = RoundedCornerShape(14.dp)
+private val BadgeShape = RoundedCornerShape(6.dp)
+private val BadgeBackground = Color.Black.copy(alpha = 0.65f)
 
 @Composable
 fun FilesScreen(
@@ -100,13 +111,15 @@ fun FilesScreen(
 private fun FilesContent(
     uploads: List<BrowsedBlob>?,
     cache: List<BrowsedBlob>?,
-    detectMimeType: (java.io.File) -> String,
+    detectMimeType: (File) -> String,
     resolveUrl: (BrowsedBlob, String?) -> String?,
     observeReportCount: (String) -> kotlinx.coroutines.flow.Flow<Int>,
     onDelete: (BrowsedBlob) -> Unit,
     onClearCache: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+
     var tab by rememberSaveable { mutableStateOf(BlobSource.UPLOADS) }
     var selectedHash by rememberSaveable { mutableStateOf<String?>(null) }
     var filter by rememberSaveable { mutableStateOf(FileTypeFilter.ALL) }
@@ -115,11 +128,14 @@ private fun FilesContent(
     var searchQuery by rememberSaveable { mutableStateOf("") }
 
     val activeBlobs = if (tab == BlobSource.UPLOADS) uploads else cache
-    val resolvedMimes = rememberResolvedMimeTypes(activeBlobs, filter, searchQuery, detectMimeType)
+    val needsMime = filter != FileTypeFilter.ALL || searchQuery.isNotBlank()
+    val resolvedMimes = rememberResolvedMimeTypes(activeBlobs, needsMime, detectMimeType)
     val filteredBlobs = remember(activeBlobs, filter, sortOrder, searchQuery, resolvedMimes) {
         activeBlobs?.let { list ->
             FilesViewModel.filterAndSort(list, filter, sortOrder, searchQuery) { blob ->
-                blob.recordedType ?: resolvedMimes[blob.hash] ?: BlobPreviews.cachedMimeType(blob.hash)
+                blob.recordedType?.takeIf { it.isNotBlank() }
+                    ?: resolvedMimes[blob.hash]
+                    ?: BlobPreviews.cachedMimeType(blob.hash)
             }
         }
     }
@@ -141,57 +157,98 @@ private fun FilesContent(
         FilesFilterRow(selected = filter, onSelect = { filter = it })
         BlobGrid(
             blobs = filteredBlobs,
-            emptyText = emptyStateMessage(tab, filter != FileTypeFilter.ALL || searchQuery.isNotBlank()),
+            context = context,
+            emptyText = emptyStateMessage(tab, needsMime),
             showClearCache = tab == BlobSource.CACHE && !cache.isNullOrEmpty(),
             detectMimeType = detectMimeType,
             onClearCache = onClearCache,
             onOpen = { selectedHash = it.hash },
         )
-        SelectedBlobDetail(
-            selectedHash = selectedHash,
-            tab = tab,
-            blobs = uploads.orEmpty() + cache.orEmpty(),
-            detectMimeType = detectMimeType,
-            resolveUrl = resolveUrl,
-            observeReportCount = observeReportCount,
-            onDelete = onDelete,
-            onDismiss = { selectedHash = null },
-        )
+        val openHash = selectedHash
+        if (openHash != null) {
+            SelectedBlobDetail(
+                selectedHash = openHash,
+                blobs = activeBlobs.orEmpty(),
+                detectMimeType = detectMimeType,
+                resolveUrl = resolveUrl,
+                observeReportCount = observeReportCount,
+                onDelete = onDelete,
+                onDismiss = { selectedHash = null },
+            )
+        }
     }
 }
 
 @Composable
 private fun rememberResolvedMimeTypes(
     activeBlobs: List<BrowsedBlob>?,
-    filter: FileTypeFilter,
-    searchQuery: String,
-    detectMimeType: (java.io.File) -> String,
+    needsMime: Boolean,
+    detectMimeType: (File) -> String,
 ): Map<String, String> {
-    val resolvedMimes = remember { mutableStateMapOf<String, String>() }
-    val needsMime = filter != FileTypeFilter.ALL || searchQuery.isNotBlank()
-    LaunchedEffect(activeBlobs, needsMime) {
-        val list = activeBlobs?.takeIf { needsMime } ?: return@LaunchedEffect
-        list.filter { it.recordedType == null && !resolvedMimes.containsKey(it.hash) }.forEach { blob ->
-            resolvedMimes[blob.hash] = BlobPreviews.cachedMimeType(blob.hash)
-                ?: BlobPreviews.mimeType(blob.hash, blob.file, null, detectMimeType)
+    val currentDetectMimeType by rememberUpdatedState(detectMimeType)
+    var resolvedMimes by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    if (needsMime && !activeBlobs.isNullOrEmpty()) {
+        LaunchedEffect(activeBlobs) {
+            resolveMissingMimeTypes(
+                blobs = activeBlobs,
+                existing = resolvedMimes,
+                detectMimeType = currentDetectMimeType,
+                onBatch = { resolvedMimes = it },
+            )
         }
     }
-    return resolvedMimes.toMap()
+    return if (needsMime) resolvedMimes else emptyMap()
+}
+
+private suspend fun resolveMissingMimeTypes(
+    blobs: List<BrowsedBlob>,
+    existing: Map<String, String>,
+    detectMimeType: (File) -> String,
+    onBatch: (Map<String, String>) -> Unit,
+) {
+    val activeHashes = blobs.mapTo(HashSet(blobs.size)) { it.hash }
+    val batch = HashMap<String, String>(blobs.size)
+    existing.forEach { (hash, mime) ->
+        if (hash in activeHashes) batch[hash] = mime
+    }
+    val missing = blobs.filter { it.recordedType.isNullOrBlank() && !batch.containsKey(it.hash) }
+    if (missing.isEmpty()) {
+        if (batch.size != existing.size) onBatch(batch)
+        return
+    }
+    var dirty = false
+    withContext(Dispatchers.IO) {
+        var lastEmit = System.nanoTime()
+        for (blob in missing) {
+            ensureActive()
+            batch[blob.hash] = BlobPreviews.mimeType(blob.hash, blob.file, null, detectMimeType)
+            dirty = true
+            val now = System.nanoTime()
+            if (now - lastEmit >= MIME_BATCH_INTERVAL_NS) {
+                val snapshot = HashMap(batch)
+                withContext(Dispatchers.Main.immediate) { onBatch(snapshot) }
+                lastEmit = now
+                dirty = false
+            }
+        }
+    }
+    if (dirty) {
+        onBatch(HashMap(batch))
+    }
 }
 
 @Composable
 private fun SelectedBlobDetail(
-    selectedHash: String?,
-    tab: BlobSource,
+    selectedHash: String,
     blobs: List<BrowsedBlob>,
-    detectMimeType: (java.io.File) -> String,
+    detectMimeType: (File) -> String,
     resolveUrl: (BrowsedBlob, String?) -> String?,
     observeReportCount: (String) -> kotlinx.coroutines.flow.Flow<Int>,
     onDelete: (BrowsedBlob) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val selected = selectedHash?.let { hash ->
-        blobs.firstOrNull { it.hash == hash && it.source == tab }
+    val selected = remember(selectedHash, blobs) {
+        blobs.firstOrNull { it.hash == selectedHash }
     } ?: return
     BlobDetailDialog(
         blob = selected,
@@ -316,7 +373,7 @@ private fun FilesSearchBar(
         onValueChange = onQueryChange,
         placeholder = { Text(stringResource(R.string.files_search_hint)) },
         singleLine = true,
-        shape = RoundedCornerShape(14.dp),
+        shape = CellShape,
         leadingIcon = {
             Icon(
                 painter = painterResource(R.drawable.ic_search),
@@ -411,14 +468,17 @@ private fun FilesFilterRow(
 @Composable
 private fun BlobGrid(
     blobs: List<BrowsedBlob>?,
+    context: Context,
     emptyText: String,
     showClearCache: Boolean,
-    detectMimeType: (java.io.File) -> String,
+    detectMimeType: (File) -> String,
     onClearCache: () -> Unit,
     onOpen: (BrowsedBlob) -> Unit,
 ) {
     if (blobs == null) return
-    val context = LocalContext.current
+    val totalSizeFormatted = remember(blobs, context) {
+        if (blobs.isEmpty()) "" else Formatter.formatShortFileSize(context, blobs.sumOf { it.size })
+    }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 104.dp),
         modifier = Modifier.fillMaxSize(),
@@ -426,42 +486,67 @@ private fun BlobGrid(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+        item(
+            key = SUMMARY_ITEM_KEY,
+            span = { GridItemSpan(maxLineSpan) },
+            contentType = CONTENT_TYPE_SUMMARY,
+        ) {
+            BlobGridSummaryRow(
+                count = blobs.size,
+                totalSizeFormatted = totalSizeFormatted,
+                emptyText = emptyText,
+                showClearCache = showClearCache,
+                onClearCache = onClearCache,
+            )
+        }
+        items(
+            items = blobs,
+            key = { it.hash },
+            contentType = { CONTENT_TYPE_BLOB },
+        ) { blob ->
+            BlobCell(
+                blob = blob,
+                context = context,
+                detectMimeType = detectMimeType,
+                onOpen = onOpen,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BlobGridSummaryRow(
+    count: Int,
+    totalSizeFormatted: String,
+    emptyText: String,
+    showClearCache: Boolean,
+    onClearCache: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = if (count == 0) {
+                emptyText
+            } else {
+                pluralStringResource(R.plurals.files_summary, count, count, totalSizeFormatted)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        if (showClearCache) {
+            TextButton(
+                onClick = onClearCache,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
             ) {
                 Text(
-                    text = if (blobs.isEmpty()) {
-                        emptyText
-                    } else {
-                        pluralStringResource(
-                            R.plurals.files_summary,
-                            blobs.size,
-                            blobs.size,
-                            Formatter.formatShortFileSize(context, blobs.sumOf { it.size }),
-                        )
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f),
+                    text = stringResource(R.string.clear_cache),
+                    style = MaterialTheme.typography.labelMedium,
                 )
-                if (showClearCache) {
-                    TextButton(
-                        onClick = onClearCache,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.clear_cache),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                }
             }
-        }
-        items(blobs, key = { it.hash }) { blob ->
-            BlobCell(blob = blob, detectMimeType = detectMimeType, onClick = { onOpen(blob) })
         }
     }
 }
@@ -469,35 +554,30 @@ private fun BlobGrid(
 @Composable
 private fun BlobCell(
     blob: BrowsedBlob,
-    detectMimeType: (java.io.File) -> String,
-    onClick: () -> Unit,
+    context: Context,
+    detectMimeType: (File) -> String,
+    onOpen: (BrowsedBlob) -> Unit,
 ) {
-    val context = LocalContext.current
-    val mimeType = rememberMimeType(blob, detectMimeType)
+    val shortHash = remember(blob.hash) { "${blob.hash.take(9)}…" }
+    val formattedSize = remember(blob.size, context) {
+        Formatter.formatShortFileSize(context, blob.size)
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
+            .clip(CellShape)
+            .clickable { onOpen(blob) },
     ) {
-        Surface(
+        BlobCellThumbnail(
+            blob = blob,
+            detectMimeType = detectMimeType,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            BlobThumbnail(
-                blob = blob,
-                mimeType = mimeType,
-                sizePx = THUMBNAIL_PX,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+        )
         Column(modifier = Modifier.padding(horizontal = 2.dp, vertical = 5.dp)) {
             Text(
-                text = "${blob.hash.take(9)}…",
+                text = shortHash,
                 fontFamily = FontFamily.Monospace,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -505,7 +585,7 @@ private fun BlobCell(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = Formatter.formatShortFileSize(context, blob.size),
+                text = formattedSize,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -515,14 +595,61 @@ private fun BlobCell(
 }
 
 @Composable
+private fun BlobCellThumbnail(
+    blob: BrowsedBlob,
+    detectMimeType: (File) -> String,
+    modifier: Modifier = Modifier,
+) {
+    val currentDetectMimeType by rememberUpdatedState(detectMimeType)
+    val recorded = blob.recordedType?.takeIf { it.isNotBlank() }
+    var preview by remember(blob.hash, recorded) {
+        mutableStateOf(
+            CellPreview(
+                mimeType = recorded ?: BlobPreviews.cachedMimeType(blob.hash),
+                bitmap = BlobPreviews.cachedThumbnail(blob.hash, PreviewSize.THUMBNAIL),
+            ),
+        )
+    }
+    val mimeType = preview.mimeType
+    val bitmap = preview.bitmap
+    val kind = kindOf(mimeType)
+    if (mimeType == null || needsPreviewLoad(blob.hash, kind, bitmap, PreviewSize.THUMBNAIL)) {
+        LaunchedEffect(blob.hash, recorded) {
+            preview = BlobPreviews.loadCellPreview(
+                hash = blob.hash,
+                file = blob.file,
+                recorded = recorded,
+                detectMimeType = currentDetectMimeType,
+            )
+        }
+    }
+    ThumbnailSurface(
+        blob = blob,
+        mimeType = mimeType,
+        kind = kind,
+        bitmap = bitmap,
+        size = PreviewSize.THUMBNAIL,
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+            .clip(CellShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CellShape),
+    )
+}
+
+@Composable
 internal fun rememberMimeType(
     blob: BrowsedBlob,
-    detectMimeType: (java.io.File) -> String,
+    detectMimeType: (File) -> String,
 ): String? {
-    val mimeType by produceState(blob.recordedType ?: BlobPreviews.cachedMimeType(blob.hash), blob.hash, blob.recordedType) {
-        value = blob.recordedType ?: BlobPreviews.cachedMimeType(blob.hash)
-        if (value == null) {
-            value = BlobPreviews.mimeType(blob.hash, blob.file, blob.recordedType, detectMimeType)
+    val currentDetectMimeType by rememberUpdatedState(detectMimeType)
+    val recorded = blob.recordedType?.takeIf { it.isNotBlank() }
+    var mimeType by remember(blob.hash, recorded) {
+        mutableStateOf(recorded ?: BlobPreviews.cachedMimeType(blob.hash))
+    }
+    if (mimeType == null) {
+        LaunchedEffect(blob.hash, recorded) {
+            mimeType = BlobPreviews.mimeType(blob.hash, blob.file, recorded, currentDetectMimeType)
         }
     }
     return mimeType
@@ -551,42 +678,71 @@ private fun shouldShowKindBadge(kind: BlobKind, hasImage: Boolean): Boolean {
     return isMedia || (!hasImage && kind == BlobKind.TEXT)
 }
 
+private fun needsPreviewLoad(
+    hash: String,
+    kind: BlobKind,
+    bitmap: ImageBitmap?,
+    size: PreviewSize,
+): Boolean = bitmap == null && hasVisualPreview(kind) && !BlobPreviews.isThumbnailFailed(hash, size)
+
 @Composable
 internal fun BlobThumbnail(
     blob: BrowsedBlob,
     mimeType: String?,
-    sizePx: Int,
+    size: PreviewSize,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
 ) {
-    val bitmap by produceState(BlobPreviews.cachedThumbnail(blob.hash, sizePx), blob.hash, mimeType, sizePx) {
-        value = BlobPreviews.cachedThumbnail(blob.hash, sizePx)
-        if (value == null && mimeType != null) {
-            value = BlobPreviews.thumbnail(blob.hash, blob.file, mimeType, sizePx)
-        }
+    var bitmap by remember(blob.hash, size) {
+        mutableStateOf(BlobPreviews.cachedThumbnail(blob.hash, size))
     }
     val kind = kindOf(mimeType)
-    Box(
+    if (mimeType != null && needsPreviewLoad(blob.hash, kind, bitmap, size)) {
+        LaunchedEffect(blob.hash, mimeType, size) {
+            bitmap = BlobPreviews.thumbnail(blob.hash, blob.file, mimeType, size)
+        }
+    }
+    ThumbnailSurface(
+        blob = blob,
+        mimeType = mimeType,
+        kind = kind,
+        bitmap = bitmap,
+        size = size,
+        contentScale = contentScale,
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+    )
+}
+
+@Composable
+private fun ThumbnailSurface(
+    blob: BrowsedBlob,
+    mimeType: String?,
+    kind: BlobKind,
+    bitmap: ImageBitmap?,
+    size: PreviewSize,
+    contentScale: ContentScale,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier,
         contentAlignment = Alignment.Center,
     ) {
-        val image = bitmap
-        if (image != null) {
+        if (bitmap != null) {
             val imageModifier = if (contentScale == ContentScale.Fit) {
-                Modifier.fillMaxWidth().aspectRatio(image.width.toFloat() / image.height.coerceAtLeast(1))
+                Modifier.fillMaxWidth().aspectRatio(bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1))
             } else {
                 Modifier.fillMaxSize()
             }
             Image(
-                bitmap = image,
+                bitmap = bitmap,
                 contentDescription = null,
                 contentScale = contentScale,
                 modifier = imageModifier,
             )
-        } else {
-            ThumbnailFallback(blob = blob, kind = kind, mimeType = mimeType, sizePx = sizePx)
+        } else if (mimeType != null) {
+            ThumbnailFallback(blob = blob, kind = kind, mimeType = mimeType, size = size)
         }
-        if (shouldShowKindBadge(kind, image != null)) {
+        if (shouldShowKindBadge(kind, bitmap != null)) {
             ThumbnailKindBadge(
                 kind = kind,
                 label = typeLabel(mimeType),
@@ -601,9 +757,9 @@ private fun ThumbnailFallback(
     blob: BrowsedBlob,
     kind: BlobKind,
     mimeType: String?,
-    sizePx: Int,
+    size: PreviewSize,
 ) {
-    if (kind == BlobKind.TEXT && sizePx == THUMBNAIL_PX) {
+    if (kind == BlobKind.TEXT && size == PreviewSize.THUMBNAIL) {
         TextThumbnail(blob)
         return
     }
@@ -634,40 +790,44 @@ private fun ThumbnailKindBadge(
     label: String,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        color = Color.Black.copy(alpha = 0.65f),
-        contentColor = Color.White,
-        shape = RoundedCornerShape(6.dp),
-        modifier = modifier,
+    Row(
+        modifier = modifier
+            .background(BadgeBackground, BadgeShape)
+            .padding(horizontal = 5.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            if (kind == BlobKind.VIDEO || kind == BlobKind.AUDIO) {
-                Icon(
-                    painter = painterResource(
-                        if (kind == BlobKind.VIDEO) R.drawable.ic_play else R.drawable.ic_music_note,
-                    ),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(10.dp),
-                )
-            }
-            Text(
-                text = label,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color.White,
+        if (kind == BlobKind.VIDEO || kind == BlobKind.AUDIO) {
+            Icon(
+                painter = painterResource(
+                    if (kind == BlobKind.VIDEO) R.drawable.ic_play else R.drawable.ic_music_note,
+                ),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(10.dp),
             )
         }
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            color = Color.White,
+        )
     }
 }
 
 @Composable
+internal fun rememberTextSnippet(blob: BrowsedBlob, maxChars: Int): String? {
+    var snippet by remember(blob.hash, maxChars) { mutableStateOf<String?>(null) }
+    LaunchedEffect(blob.hash, maxChars) {
+        snippet = BlobPreviews.textSnippet(blob.file, maxChars)
+    }
+    return snippet
+}
+
+@Composable
 private fun TextThumbnail(blob: BrowsedBlob) {
-    val snippet by produceState<String?>(null, blob.hash) { value = BlobPreviews.textSnippet(blob.file, 300) }
+    val snippet = rememberTextSnippet(blob, TEXT_THUMBNAIL_MAX_CHARS)
     Text(
         text = snippet.orEmpty(),
         fontFamily = FontFamily.Monospace,

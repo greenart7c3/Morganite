@@ -27,9 +27,10 @@ interface ServerController {
 class AppServerController(
     private val httpServer: CustomHttpServer,
     private val blossomServer: BlossomServer,
-    uploadStore: UploadStore,
+    private val uploadStore: UploadStore,
     private val settingsStore: SettingsStore,
     private val scope: CoroutineScope,
+    private val onCacheCleared: (Set<String>) -> Unit = {},
 ) : ServerController {
     override val cacheRunning: StateFlow<Boolean> = httpServer.isRunning
     override val blossomRunning: StateFlow<Boolean> = blossomServer.isRunning
@@ -66,6 +67,8 @@ class AppServerController(
     override fun clearCache() {
         scope.launch {
             httpServer.fileStore.clear()
+            val uploadHashes = uploadStore.list().mapTo(HashSet()) { it.hash }
+            onCacheCleared(uploadHashes)
         }
     }
 }

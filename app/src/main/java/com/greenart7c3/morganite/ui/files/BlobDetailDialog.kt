@@ -45,7 +45,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -193,7 +192,7 @@ private fun BlobPreviewCard(blob: BrowsedBlob, mimeType: String?) {
                 else -> BlobThumbnail(
                     blob = blob,
                     mimeType = mimeType,
-                    sizePx = PREVIEW_PX,
+                    size = PreviewSize.DETAIL,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp),
                 )
@@ -247,6 +246,10 @@ private fun BlobDetailsCard(
 ) {
     val context = LocalContext.current
     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    val formattedSize = remember(blob.size, context) { Formatter.formatFileSize(context, blob.size) }
+    val formattedDate = remember(blob.timestamp) {
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(blob.timestamp))
+    }
 
     SectionCard {
         Text(
@@ -263,15 +266,14 @@ private fun BlobDetailsCard(
         HorizontalDivider(color = dividerColor)
         DetailRow(
             label = stringResource(R.string.file_size),
-            value = Formatter.formatFileSize(context, blob.size),
+            value = formattedSize,
         )
         HorizontalDivider(color = dividerColor)
         DetailRow(
             label = stringResource(
                 if (blob.source == BlobSource.UPLOADS) R.string.file_uploaded else R.string.file_last_used,
             ),
-            value = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-                .format(Date(blob.timestamp)),
+            value = formattedDate,
         )
         HorizontalDivider(color = dividerColor)
         DetailRow(
@@ -462,7 +464,7 @@ private fun DetailRow(
 
 @Composable
 private fun TextPreview(blob: BrowsedBlob) {
-    val text by produceState<String?>(null, blob.hash) { value = BlobPreviews.textSnippet(blob.file) }
+    val text = rememberTextSnippet(blob, DEFAULT_TEXT_PREVIEW_CHARS)
     SelectionContainer {
         Text(
             text = text.orEmpty(),
@@ -473,6 +475,8 @@ private fun TextPreview(blob: BrowsedBlob) {
         )
     }
 }
+
+private const val DEFAULT_TEXT_PREVIEW_CHARS = 4000
 
 @Composable
 private fun VideoPreview(file: File) {
