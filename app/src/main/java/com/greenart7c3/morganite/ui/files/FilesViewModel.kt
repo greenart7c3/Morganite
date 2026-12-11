@@ -55,18 +55,30 @@ class FilesViewModel(
             mimeFor: (BrowsedBlob) -> String?,
         ): List<BrowsedBlob> {
             val query = searchQuery.trim().lowercase()
-            return blobs.asSequence()
-                .filter { blob ->
+            val filtered = if (filter == FileTypeFilter.ALL && query.isEmpty()) {
+                blobs
+            } else {
+                blobs.filter { blob ->
                     val mime = mimeFor(blob)
                     matchesKind(mime, filter) && matchesQuery(blob, mime, query)
                 }
-                .let { filtered ->
-                    when (sortOrder) {
-                        FileSortOrder.NEWEST -> filtered.sortedByDescending { it.timestamp }
-                        FileSortOrder.LARGEST -> filtered.sortedByDescending { it.size }
-                    }
+            }
+            return when (sortOrder) {
+                FileSortOrder.NEWEST -> sortDescendingIfNeeded(filtered) { it.timestamp }
+                FileSortOrder.LARGEST -> sortDescendingIfNeeded(filtered) { it.size }
+            }
+        }
+
+        private inline fun sortDescendingIfNeeded(
+            blobs: List<BrowsedBlob>,
+            crossinline selector: (BrowsedBlob) -> Long,
+        ): List<BrowsedBlob> {
+            for (i in 1 until blobs.size) {
+                if (selector(blobs[i - 1]) < selector(blobs[i])) {
+                    return blobs.sortedByDescending(selector)
                 }
-                .toList()
+            }
+            return blobs
         }
 
         private fun matchesKind(mime: String?, filter: FileTypeFilter): Boolean = when (filter) {

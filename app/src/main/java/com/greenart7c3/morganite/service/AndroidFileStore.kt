@@ -57,7 +57,7 @@ class AndroidFileStore(
     }
 
     @Suppress("NoComments")
-    override fun detectMimeType(file: File): String = try {
+    override fun detectMimeType(file: File): String = MimeSniffer.sniff(file) ?: try {
         // Tika's XML/HTML detector hits missing javax.xml.stream classes on Android (NoClassDefFoundError).
         tika.detect(file)
     } catch (t: Throwable) {
